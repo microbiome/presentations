@@ -1,0 +1,99 @@
+---
+title: Reproducible reporting
+title-slide-attributes:
+  data-notes: "Title slide (~1 min). This short block, about 20 minutes with the demo plus 20-30 minutes of exercises, shows why we write analyses as reproducible reports and how Quarto does it. Timing: why 2 min, literate programming 2 min, Quarto 2 min, demonstration about 8 min, exercises 20-30 min. Learning goals: students can explain what a reproducible report is and why it matters, know what a Quarto document consists of (text, code chunks, rendered output) and can render one. Prerequisite: nothing beyond a working RStudio. The final report assignment of the course is written in Quarto, so this block prepares for it. Next: why reproducible reporting."
+---
+
+## Reproducible reporting
+
+- To create human-readable reports
+- Transparency, reusability and reproducibility
+- Debugging
+
+::: {.notes}
+
+**What to say.** In microbiome research, workflows often involve many custom scripts and datasets. **Standardised, reproducible reporting ensures results can be verified, reused and built upon**, by others and by your future self. A report that mixes text, code and results also makes errors easier to find, because you see exactly what was run and which result came from it (debugging). Reproducible means that anyone with the data and the document gets the same results by re-running it.
+
+**Teaching cues (~2 min).** Ask: have you ever failed to re-create a figure from a few months ago? Collect a couple of answers. Next: what literate programming means.
+
+**Idea of the slide.** It motivates the topic with three bullets: reproducible reports are human-readable; they give transparency, reusability and reproducibility; and they help with debugging.
+
+:::
+
+## Literate programming
+
+Programming paradigm introduced by Donald Knuth (1984) in which a computer program is given as an explanation of its logic in a natural language, embedded with code chunks, from which compilable source code can be generated.\
+(Adapted from *Wikipedia*)
+
+![](figures/Literate_Programming_book_cover.jpg){width="170" fig-alt="Cover of the book Literate Programming by Donald Knuth"}
+
+::: {.notes}
+
+**What to say.** Literate programming emphasises writing for humans first: the logic is explained clearly in prose, with computer code embedded for execution. **The document is the analysis, so text, code and results never drift apart.** Quarto and R Markdown documents are literate programs in this sense: the document can be turned into the executable analysis and into the readable report.
+
+**Teaching cues (~2 min).** Likely question: is this the same as comments in code? No: here the prose is the main text and the code is embedded in it, while comments are small notes inside code. Next: the tool we use, Quarto.
+
+**Idea of the slide.** A definition of literate programming, adapted from Wikipedia: a programming paradigm introduced by Donald Knuth in 1984 in which a program is given as an explanation of its logic in natural language, with embedded code chunks from which compilable source code can be generated. The picture is the cover of Knuth's book Literate Programming.
+
+:::
+
+## Reproducible notebooks
+
+- We use [Quarto](https://quarto.org/docs/authoring/markdown-basics.html) for reproducible documentation.
+- Next generation development of Rmarkdown
+- Supported by RStudio
+
+::: {.notes}
+
+**What to say.** Quarto combines narrative, code and results in a single reproducible document, which is ideal for microbiome workflows. It can produce reports, slides (these slides are Quarto too), books and websites. Compared with R Markdown it has better support for other languages: you can use SQL, Python and Julia along with R in the same document.
+
+**Teaching cues (~2 min).** Likely question: do I need to switch from R Markdown? Not necessarily; Rmd files still work and Quarto can render them too. Next: live demo.
+
+**Idea of the slide.** It introduces the tool. Bullets: we use Quarto (the link leads to the Markdown basics) for reproducible documentation; it is the next-generation development of R Markdown; it is supported by RStudio.
+
+:::
+
+## Demonstration
+
+::: {.notes}
+
+**What to say.** In the demo: show how to open a file in RStudio, what code chunks are and how to write text around them, and how to render the document (the Render button, then the result in the viewer pane or browser). Point out the three parts of a Quarto file: the YAML header between three dashes at the top (title, output options), the Markdown text and the code chunks delimited by three backticks with {r}.
+
+**Teaching cues (~8 min).** Tip: prepare a small .qmd with one text paragraph, one code chunk and one plot beforehand, so the demo does not depend on typing live. Show the Render button and the output in the viewer pane. Change one number and render again to show that the report updates itself. Next: students try it themselves.
+
+**Idea of the slide.** An intentionally empty divider for the demonstration; there is nothing to read, so switch to RStudio.
+
+:::
+
+## Exercises
+
+From OMA online book, Chapter 1: Microbiome data science in Bioconductor
+
+[microbiome.github.io/OMA/docs/devel/pages/intro.html](https://microbiome.github.io/OMA/docs/devel/pages/intro.html)
+
+- Exercise 2
+- Exercise 3
+- Exercise 4
+
+::: notes
+
+**What to say.** Students work through these exercises on their own computers, writing their answers in a Quarto document and rendering it. Common issues: package versions, missing packages and file paths when rendering.
+
+**Heads-up for the teacher.** Exercise 1 is not listed on the slide (probably covered earlier; check with the author) so make clear that students start at exercise 2.
+
+**Teaching cues (~20-30 min).** Walk around and help with installation problems. Next: references.
+
+**Idea of the slide.** The exercises. They come from the OMA online book, Chapter 1 (Microbiome data science in Bioconductor), at the link on the slide, and the slide lists Exercise 2, Exercise 3 and Exercise 4.
+
+:::
+
+## References
+
+::: notes
+
+**What to say.** Mention that the OMA book is the reference for all material and the place for further reading. Close and take questions (~2 min).
+
+**Idea of the slide.** The reference slide, which is empty because no citations are used in this deck.
+
+:::
+

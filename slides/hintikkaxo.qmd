@@ -1,0 +1,284 @@
+---
+title: A brief introduction to HintikkaXOData
+title-slide-attributes:
+  data-notes: "Title slide (~1 min). This short deck introduces HintikkaXOData, a small multi-omics example data set shipped with the mia package. It shows how one MultiAssayExperiment holds microbiota, metabolite and biomarker measurements of the same animals. Plan about 5 to 7 minutes in total, roughly 1 minute per content slide. The data set is used in the multi-omics and multi-table sessions. Learning goal: students know the experimental design (2 x 2, diet by prebiotic), what the three experiments contain and why a MultiAssayExperiment is the right container. Next: the study design."
+---
+
+```{r}
+#| label: setup
+#| include: false
+library(mia)
+library(scater)
+library(patchwork)
+library(dplyr)
+data("HintikkaXOData", package = "mia")
+```
+
+## Study design {.smaller}
+
+. . .
+
+[HintikkaXOData](https://microbiome.github.io/mia/reference/mia-datasets.html) is a MultiAssayExperiment containing microbiome, metabolome and biomarker data from a study on the effects of diet and prebiotics on fatty-liver disease in rats [@Hintikka2021].
+
+```{r}
+#| label: study-design
+mae <- HintikkaXOData
+experiments(HintikkaXOData)
+```
+
+. . .
+
+The rat population (N = 40) was divided into 4 groups (n = 10), which underwent different diets over a period of 12 weeks. The 4 groups included:
+
+::::: columns
+::: {.column width="55%"}
+-   high-fat diet without prebiotics
+
+-   high-fat diet with prebiotics
+
+-   low-fat diet without prebiotics
+
+-   low-fat diet with prebiotics
+:::
+
+::: {.column width="45%"}
+```{r}
+#| label: tab-pop
+tab <- table(colData(mae)$Fat, colData(mae)$XOS)
+rownames(tab) <- c("Low Fat", "High Fat")
+colnames(tab) <- c("XOS+", "XOS-")
+knitr::kable(tab)
+```
+:::
+:::::
+
+::: footer
+XOS: xylooligosaccharide
+:::
+
+::: notes
+
+**What to say.** This is a **2 x 2 factorial design**: fat content of the diet (high or low) crossed with the prebiotic (with or without XOS), balanced with 10 rats per group. **A MultiAssayExperiment is used because the experiments have different features, so they cannot share one feature axis, but they share the same samples** (here the 40 rats).
+
+**Heads-up for the teacher.** In the table the column labels XOS+ and XOS- appear to be swapped: in the data XOS is coded 0 for no prebiotic and 1 for prebiotic, and the first column (0) is labelled XOS+. Because all four cells are 10, no number is affected, but do not use the column labels to say which rats received XOS.
+
+**Teaching cues (~1.5 min).** Reveal the paragraph, the experiment list, then the groups and table. Likely question: why MAE rather than one object? See the answer above. Next: the microbiota experiment.
+
+**Idea of the slide.** It describes the study and the structure of the data object, and the slide builds step by step. First paragraph: HintikkaXOData (linked to the mia data set reference) is a MultiAssayExperiment with microbiome, metabolome and biomarker data from a study on the effects of diet and prebiotics on fatty-liver disease in rats (Hintikka et al. 2021). Then the printed experiment list: three TreeSummarizedExperiments, `microbiota` with 12,706 rows (OTUs) and 40 columns, `metabolites` with 38 rows and 40 columns, and `biomarkers` with 39 rows and 40 columns. Then the design: 40 rats in 4 groups of 10, fed different diets for 12 weeks: high-fat diet without prebiotics, high-fat with prebiotics, low-fat without prebiotics and low-fat with prebiotics. The small table cross-tabulates fat level (rows) and XOS (columns) and shows 10 rats in every cell. The footer defines XOS: xylooligosaccharide, the prebiotic.
+
+:::
+
+## Microbiota {.smaller}
+
+. . .
+
+Microbiome data was obtained by 16S rRNA gene sequencing of bacterial DNA sampled from the cecum of terminated rats. Then, sequence reads were assembled into Operational Taxonomic Units (OTUs).
+
+. . .
+
+::::: columns
+::: {.column width="45%"}
+```{r}
+#| label: microbiota
+microbiota <- experiments(mae)[["microbiota"]]
+colData(microbiota)$Diet <- mae$Diet
+colData(microbiota)$Site <- mae$Site
+
+microbiota <- transformAssay(microbiota,
+                             method = "relabundance")
+
+microbiota <- agglomerateByRank(microbiota,
+                                rank = "Genus")
+```
+
+```{r}
+#| label: tab-top
+tse <- agglomerateByRank(microbiota, rank = "Phylum")
+top_tab <- round(rowMeans(assay(tse, "relabundance")[getTopTaxa(tse), ]) * 100, 1)
+names(top_tab) <- gsub("D_1__", "", names(top_tab))
+knitr::kable(top_tab,
+             col.names = "Relative Abundance (%)")
+```
+:::
+
+::: {.column width="55%"}
+```{r}
+#| label: microbiota-2
+microbiota <- mia::estimateDiversity(microbiota,
+                                     assay_name = "counts",
+                                     index = "shannon")
+```
+
+```{r}
+#| label: prep-alpha
+p1 <- plotColData(microbiota, "shannon", "Diet", colour_by = "Site") +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1)) +
+  labs(y = "Shannon Diversity") +
+  expand_limits(y = c(2, 4))
+```
+
+```{r}
+#| label: microbiota-3
+microbiota <- runMDS(microbiota,
+                     FUN = vegan::vegdist,
+                     method = "bray",
+                     name = "PCoA_BC",
+                     exprs_values = "relabundance")
+```
+
+```{r}
+#| label: prep-beta
+p2 <- plotReducedDim(microbiota, "PCoA_BC", colour_by = "Diet")
+
+e <- attr(reducedDim(microbiota, "PCoA_BC"), "eig");
+rel_eig <- e / sum(e[e > 0])          
+p2 <- p2 + labs(x = paste("PCoA 1 (", round(100 * rel_eig[[1]], 1), "%", ")", sep = ""),
+                y = paste("PCoA 2 (", round(100 * rel_eig[[2]], 1), "%", ")", sep = ""))
+```
+
+```{r}
+#| label: diversity
+#| fig-width: 4.5
+#| fig-height: 3.9
+#| fig-alt: "Top: Shannon diversity of the cecal microbiota in the four diet groups. Bottom: PCoA of Bray-Curtis dissimilarities coloured by diet."
+(p1 / p2) +
+  plot_layout(heights = c(2, 3))
+  
+```
+:::
+:::::
+
+::: notes
+
+**What to say.** Alpha diversity (within sample) hardly differs between diets, while beta diversity (between samples) reveals a diet effect. The code behind it (not shown) transforms to relative abundance, agglomerates to Genus and Phylum, computes the Shannon index and runs MDS.
+
+**Teaching cues (~2 min).** Likely question: is the separation significant? Answer: this slide is descriptive only; testing (PERMANOVA) comes in later sessions. Next: the metabolite data.
+
+**Idea of the slide.** The microbiota experiment. The text says that microbiome data were obtained by 16S rRNA gene sequencing of bacterial DNA from the cecum of terminated rats, with reads assembled into OTUs (operational taxonomic units). Three outputs are shown.
+
+**Left table.** Mean relative abundance of the five most abundant phyla: Bacteroidetes 51.3 %, Firmicutes 39.3 %, Verrucomicrobia 3.8 %, Cyanobacteria 2.6 % and Proteobacteria 2.1 %. So two phyla make up about 90 % of the community, which is typical for gut microbiota.
+
+**Top right plot.** Shannon diversity (y axis, about 2 to 4) per diet group (x axis: High-fat, High-fat + XOS, Low-fat, Low-fat + XOS); each point is a rat, all of them from the Cecum site. The four groups look similar, with overlapping distributions.
+
+**Bottom right plot.** A PCoA of Bray-Curtis dissimilarities coloured by diet; axis 1 explains 31.9 % and axis 2 22.6 % of the variation. High-fat samples (blue and orange) lie mostly on the left and low-fat samples (green and red) mostly on the right, so the main separation follows the fat content of the diet; the prebiotic groups are less clearly separated.
+
+:::
+
+## Metabolites {.smaller}
+
+Metabolome data was obtained from the same cecal samples by nuclear magnetic resonance (NMR) spectroscopy. There is a total of 38 features, corresponding to the different metabolites.
+
+```{r}
+#| label: metabolites
+metabolites <- experiments(mae)[["metabolites"]]
+```
+
+. . .
+
+```{r}
+#| label: metabolites-2
+colData(metabolites)$Diet <- mae$Diet
+melted_metabolites <- meltSE(metabolites, assay.type = "nmr",
+                             add.col = TRUE)
+
+sub_met <- melted_metabolites %>% group_by(FeatureID) %>% summarise(med = median(nmr)) %>% filter(med >= 1)
+```
+
+```{r}
+#| label: metabolites-3
+#| fig-width: 8
+#| fig-height: 3.9
+#| fig-alt: "Boxplots of NMR peak values for each of the 38 metabolites, with points coloured by diet for the most abundant ones."
+p <- ggplot(melted_metabolites, aes(x = nmr, y = FeatureID)) +
+  geom_boxplot(outlier.shape = NA) +
+  geom_jitter(data = subset(melted_metabolites, FeatureID %in% sub_met$FeatureID), size = 1, aes(colour = Diet)) +
+  theme_classic() +
+  labs(x = "NMR peak") +
+  theme(axis.title.y = element_blank())
+
+p
+```
+
+::: notes
+
+**What to say.** Acetate, propionate and butyrate are the main short-chain fatty acids produced by gut bacteria, so they are a natural link to the microbiota data. The long-format table behind the plot is made with `meltSE()` from mia.
+
+**Teaching cues (~1 min).** Next: the biomarker data.
+
+**Idea of the slide.** The metabolite experiment. Metabolome data were obtained from the same cecal samples by NMR (nuclear magnetic resonance) spectroscopy; 38 features correspond to different metabolites. The plot is a horizontal boxplot: each row is a metabolite (names such as Acetate, Propionate, Butyrate, Glucose, Ethanol on the y axis) and the x axis is the NMR peak value. Each box summarises the 40 rats; coloured points (by diet) are drawn only for metabolites whose median is at least 1.
+
+**How to read it.** Most metabolites sit close to zero. A few stand out: acetate has by far the largest values (roughly 12 to 27 on the axis), followed by propionate, ethanol and butyrate with smaller values, and the points of the four diets overlap heavily. The scale therefore differs a lot between features, which is why log transformation is used before multivariate analysis (see multi-table slides).
+
+:::
+
+## Biomarkers {.smaller}
+
+. . .
+
+Biomarkers data were obtained by Western blot from protein homogenates of rat tissues. There is a total of 39 features, corresponding to the biomarkers/site combinations.
+
+```{r}
+#| label: biomarkers
+biomarkers <- experiments(mae)[["biomarkers"]]
+```
+
+. . .
+
+::::: columns
+::: {.column width="55%"}
+```{r}
+#| label: biomarkers-2
+df1 <- data.frame(Biomarker = c("CS", "AST", "ALT", "ERK", "IRS1",
+                                "AKT", "IL1b", "HAD", "CD45"),
+                  Function = c("citrate synthase",
+                               "aspartate aminotransferase",
+                               "alanine aminotransferase",
+                               "extracellular signal-regulated kinase",
+                               "insulin receptor substrate 1",
+                               "protein kinase B",
+                               "interleukin 1 beta",
+                               "3-hydroxyacyl-CoA dehydrogenase 8",
+                               "protein tyrosine phosphatase"))
+
+knitr::kable(df1)
+```
+:::
+
+::: {.column width="45%"}
+```{r}
+#| label: biomarkers-3
+df2 <- data.frame(Name = c("epi", "SCfat", "mese","liver", "gastro",
+                           "serum"),
+                  Site = c("epididymal adipose tissue",
+                           "mesenteric adopose tissue",
+                           "subcutaneous adipose tissue",
+                           "liver",
+                           "gastrocnemius muscle",
+                           "serum"))
+
+knitr::kable(df2)
+```
+:::
+:::::
+
+::: notes
+
+**What to say.** No need to read the tables aloud; they are a reference for when students look at feature names in the biomarkers experiment. The markers are connected to liver function (AST, ALT), energy metabolism (CS, HAD), insulin signalling (IRS1, AKT, ERK) and inflammation (IL1b, CD45), which fits a study on fatty liver and adipose tissue inflammation.
+
+**Heads-up for the teacher.** In the site table, the descriptions of SCfat and mese look swapped (SCfat should be subcutaneous and mese mesenteric adipose tissue), and "adopose" is a typo. Do not rely on this table for tissue assignments without checking the paper.
+
+**Teaching cues (~1 min).** This completes the tour of the three experiments; remind students that all three share the same 40 rats, which allows integration. Next: references.
+
+**Idea of the slide.** The biomarker experiment. The text says that biomarker data were obtained by Western blot from protein homogenates of rat tissues; 39 features correspond to biomarker and tissue-site combinations (for example a feature name combines a biomarker such as ALT with a site such as liver). The left table decodes the biomarker abbreviations (CS citrate synthase, AST aspartate aminotransferase, ALT alanine aminotransferase, ERK extracellular signal-regulated kinase, IRS1 insulin receptor substrate 1, AKT protein kinase B, IL1b interleukin 1 beta, HAD 3-hydroxyacyl-CoA dehydrogenase, CD45 protein tyrosine phosphatase). The right table decodes the site names (epi, SCfat, mese, liver, gastro, serum).
+
+:::
+
+## References
+
+::: notes
+
+**What to say.** No talking needed; point students to the paper for full details of the experiment. Ask whether there are questions.
+
+**Idea of the slide.** The reference list for the data set paper (Hintikka et al. 2021).
+
+:::

@@ -1,0 +1,700 @@
+---
+date: "2026-09-28"
+title: Microbiome data science and multi-omics with R/Bioconductor
+subtitle: Oulu, September 2026
+author: Leo Lahti, Tuomas Borman, Anna Kaisanlahti
+title-slide-attributes:
+  data-notes: "**What to say:** welcome everyone, introduce yourself and the co-instructors (Leo Lahti, Tuomas Borman, and coordinator Anna Kaisanlahti), and explain that this deck is what you will return to at every transition to show where the course is. Opening, ~3 min (this is the hidden title slide of the deck; the next slide is the visual welcome slide). **Idea of the deck:** this is the course frame for the whole three-day course \"Microbiome data science and multi-omics with R/Bioconductor\" at the University of Oulu, 28 to 30 September 2026. It contains logistics, the code of conduct, the overall learning goals, and for each day a timetable, learning goals, links to the topic decks, the exercises, a wrap-up and a feedback slide. The detailed lectures of each topic are in the separate topic decks that are linked from the Slides slides. **Teaching cues:** keep the opening relaxed; the first real content is on the next slides. Next: the welcome slide."
+---
+
+## {.title-hero background-color="#1a81c2" background-image="figures/oma.png" background-opacity="0.18" background-size="cover"}
+
+::: kicker
+University of Oulu · Sep 28–30, 2026
+:::
+
+::: big
+From microbes<br>to multi-omics
+:::
+
+::: meta
+Microbiome data science with **R/Bioconductor**<br>
+Three days · 9:00–16:00 · lectures, demos & hands-on<br><br>
+**Leo Lahti** · **Tuomas Borman** · **Anna Kaisanlahti**
+:::
+
+::: {.logo-strip .on-dark}
+![](figures/mia_logo.png){fig-alt="mia logo"}
+![](figures/bioconductor_logo_rgb.jpg){fig-alt="Bioconductor logo"}
+![](figures/University_of_Oulu_logo.jpg){fig-alt="University of Oulu logo"}
+![](figures/University_of_Turku.png){fig-alt="UTU logo"}
+![](figures/complifesci.png){fig-alt="CompLifeSci logo"}
+![](figures/csc.png){fig-alt="CSC logo"}
+![](figures/bioinfo_society.jpg){fig-alt="Bioinformatics society logo"}
+:::
+
+::: notes
+
+**What to say:** welcome people, give the dates and times, and say that the course is a mix of lectures, demonstrations and hands-on work and that the materials stay online afterwards. Name the logos briefly as the organisers and supporters (mia is the microbiome package family, Bioconductor the open-source project, CSC the computing support).
+
+~2 min.
+
+**Idea of the slide:** the welcome slide, designed as a title poster: a blue background with the OMA book image faded behind it, the kicker "University of Oulu, Sep 28-30, 2026", the big headline "From microbes to multi-omics", the subtitle "Microbiome data science with R/Bioconductor, three days, 9:00-16:00, lectures, demos and hands-on", the three instructor names, and a strip of logos (mia, Bioconductor, University of Oulu, University of Turku, CompLifeSci, CSC and the Bioinformatics society). The headline sums up the course arc: from single microbiome data (microbes) to integrating several data types (multi-omics).
+
+**Teaching cues:** ask for a quick show of hands on R experience so that you can calibrate the pace. Next: code of conduct.
+
+:::
+
+
+## Code of Conduct
+
+Bioconductor community values:
+
+- sharing of ideas, code, software, and expertise
+- collaboration
+- diversity and inclusivity
+- a kind and welcoming environment
+
+Full CoC: <https://bioconductor.github.io/bioc_coc_multilingual/>
+
+::: notes
+
+**What to say:** read the four values aloud. **Tell students whom to contact if there is a problem (name the organiser or coordinator)** and say that everyone is expected to treat each other respectfully in the room, in the question document and online.
+
+~1 min.
+
+**Idea of the slide:** the course follows the Bioconductor code of conduct. The four values listed are: sharing of ideas, code, software and expertise; collaboration; diversity and inclusivity; and a kind and welcoming environment. The link points to the full text, available in several languages.
+
+**Teaching cues:** do not linger, but do not skip it. Beginners especially benefit from hearing that asking basic questions is welcome. Next: course overview.
+
+:::
+
+## Course overview
+
+The course provides a gentle introduction to **microbiome and multi-omic data science**
+with **R/Bioconductor**, focusing on:
+
+- reproducible data analysis workflows
+- standardized data containers for biomedical data integration
+- how to approach new analysis tasks using documentation + existing tools
+
+::: notes
+
+**What to say:** **you do not need to know everything: learn the ecosystem and how to navigate it.** The focus is on how to find and use existing tools, not on memorising functions. Mixed R skill is expected, and students can work at their own pace in the exercises.
+
+~2 min.
+
+**Idea of the slide:** the description of the course and three focus areas: reproducible data analysis workflows (analyses scripted and documented so that they can be rerun), standardised data containers for biomedical data integration (shared objects that keep several data tables and their metadata together) and how to approach new analysis tasks using documentation and existing tools.
+
+**Teaching cues:** this is the key philosophy of the course, say it in your own words. Typical question: "Will we cover method X?" Answer: perhaps not, but you will learn how to find it in the OMA book and in Bioconductor. Next: the team.
+
+:::
+
+## Instructors and organizers
+
+**Instructors:** Leo Lahti, Tuomas Borman  
+**Coordinator:** Anna Kaisanlahti  
+**Organizers:** HBS-DP (University of Oulu Graduate School)  
+**Computing support:** CSC (cloud services)
+
+::: notes
+
+**What to say:** tell students whom to ask for what: content questions go to the instructors, logistics (rooms, schedule, dinner) to the coordinator, and problems with the computing environment (login, notebook) to the CSC support.
+
+~1 min.
+
+**Idea of the slide:** who is who. Instructors: Leo Lahti and Tuomas Borman. Coordinator: Anna Kaisanlahti. Organisers: HBS-DP (the University of Oulu Graduate School). Computing support: CSC, the Finnish IT centre for science, which provides the cloud environment for the course.
+
+**Teaching cues:** keep it short. Next: the target audience.
+
+:::
+
+## Target audience
+
+For MSc students, PhD candidates, postdocs, and researchers who want to build skills in:
+
+- statistical programming in R
+- omics data analysis and visualization
+- reproducible reporting
+
+::: notes
+
+**What to say:** say that these three skills run through the course and that no one is expected to be an expert.
+
+~1 min.
+
+**Idea of the slide:** the intended audience: MSc students, PhD candidates, postdocs and researchers who want to build skills in statistical programming in R, omics data analysis and visualisation, and reproducible reporting.
+
+**Teaching cues:** ask the audience to raise a hand for their level of R experience and their background (for example gut, soil, human host); this helps you pitch examples. **Reassure beginners that exercises have several difficulty levels.** Next: the learning goals.
+
+:::
+
+## Learning goals
+
+After the course, you will be able to:
+
+- use **Bioconductor** data infrastructure for omics data analysis
+- work with standardized containers for **single-omics** and **multi-omics**
+- build **reproducible workflows** with Quarto
+- continue learning independently using the OMA documentation
+
+::: notes
+
+**What to say:** these are the outcomes for the whole course; day-specific goals follow in each day section. Link goal 3 and the container ideas to Day 1, single omics to Day 2, multi-omics to Day 3.
+
+~1 min.
+
+**Idea of the slide:** the four outcomes for the whole course: use Bioconductor data infrastructure for omics analysis; work with standardised containers for single-omics (one assay, e.g. TreeSummarizedExperiment) and multi-omics (several assays on the same samples, MultiAssayExperiment); build reproducible workflows with Quarto (documents that combine text, code and results); and continue learning independently using the OMA documentation, the online book Orchestrating Microbiome Analysis.
+
+**Teaching cues:** no questions needed. Next: materials.
+
+:::
+
+## Materials & links
+
+- OMA book: <https://bioconductor.org/books/release/OMA/>
+- CSC environment: <https://noppe.rahtiapp.fi/>
+- Google docs for questions <https://shorturl.at/mePkH>
+
+::: notes
+
+**What to say:** show where to find the OMA book, how to log in to the CSC notebook environment, and where to ask questions during the day. **Encourage writing questions into the shared document during exercises** so that they can be answered in plenary and remain visible.
+
+~2 min.
+
+**Idea of the slide:** the three links students will need: the OMA book (main reference and source of exercises), the CSC environment at noppe.rahtiapp.fi (a hosted notebook service in which RStudio runs in the browser, so no local installation is needed), and a Google Doc where questions can be written during the day.
+
+**Teaching cues:** check before the course that all three links work and that students have their CSC credentials. Have everyone log in now if you have time; login issues are the most common early blocker. Next: practicalities.
+
+:::
+
+## Practicalities
+
+- Each topic: **short lecture + demonstration**
+- Majority of time: **hands-on exercises**
+- Help available during exercises
+- Materials remain available after the course
+
+::: notes
+
+**What to say:** explain the rhythm: short lecture, demo, then most of the time on exercises. **Encourage students to ask for help early.**
+
+~1 min.
+
+**Idea of the slide:** the rhythm of the teaching. Each topic: a short lecture plus demonstration. Most of the time: hands-on exercises. Help is available during exercises. Materials remain available after the course.
+
+**Teaching cues:** mention again that the exercises are where the learning happens. Next: schedule overview.
+
+:::
+
+## Schedule overview
+
+**Day 1:** Reproducible workflows with R/Bioconductor and Quarto  
+**Day 2:** Tabular data analysis (working with single 'omics)  
+**Day 3:** Multi-assay data integration (multi-omics methods)
+
+::: notes
+
+**What to say:** workflows and containers first, then single-omics analysis, then multi-omics integration. Detailed schedules are at the start of each day.
+
+~1 min.
+
+**Idea of the slide:** the three days in one line each: Day 1 reproducible workflows with R/Bioconductor and Quarto, Day 2 tabular data analysis (single omics), Day 3 multi-assay data integration (multi-omics methods).
+
+**Teaching cues:** no demo. Next: the Day 1 divider.
+
+:::
+
+# Day 1 — Open data science
+
+::: notes
+
+**What to say:** one sentence: today is about open and reproducible practice and about data containers.
+
+~0.5 min.
+
+**Idea of the slide:** the divider for Day 1, "Open data science". It has no content of its own.
+
+**Teaching cues:** move on to the schedule right away.
+
+:::
+
+## Day 1 — Open data science
+
+| Time | Activity |
+|-----------|-------------------------------------|
+| 9:00–10:00  | Coffee, welcome & practicalities |
+| 10:00–11:00 | Introduction to CSC RStudio notebook |
+| 11:00–12:00 | Lecture: open & reproducible workflows |
+| 12:00–13:00 | Lunch break |
+| 13:00–16:00 | Working with data containers and workflows |
+| Evening     | Informal course dinner (own cost) |
+
+::: notes
+
+**What to say:** walk through the timetable and point out lunch and the evening dinner.
+
+**Heads-up for the teacher:** the dinner place, time and sign-up are not on the slide; confirm the details before the course and announce them here.
+
+~2 min.
+
+**Idea of the slide:** the Day 1 timetable. 9:00-10:00 coffee, welcome and practicalities; 10:00-11:00 introduction to the CSC RStudio notebook (logging in and working in the browser environment); 11:00-12:00 lecture on open and reproducible workflows; 12:00-13:00 lunch; 13:00-16:00 working with data containers and workflows; evening: informal course dinner at participants' own cost.
+
+**Teaching cues:** reuse this slide at transitions. Next: Day 1 learning goals.
+
+:::
+
+## Learning goals
+
+- Understand principles of open & reproducible microbiome/omics analysis
+- Become familiar with the Bioconductor ecosystem
+- Learn the role of standardized data containers for omics data
+
+::: notes
+
+**What to say:** **the key idea of the day is that structure and transparency make analyses reusable.** Define reproducible: someone else (or you later) can rerun the analysis and obtain the same results. Define data container: an object that stores the data tables and the metadata together and keeps them aligned.
+
+~1 min.
+
+**Idea of the slide:** three learning goals of Day 1: understand the principles of open and reproducible microbiome and omics analysis; become familiar with the Bioconductor ecosystem; learn the role of standardised data containers for omics data. They map to the three blocks of the day: the lecture on open workflows, the introduction to Bioconductor, and the containers exercises.
+
+**Teaching cues:** no questions needed. Next: a short orientation to the microbiome field.
+
+:::
+
+## Microbiome research
+
+- Microbiome: community of microbes and their genes in certain habitat (e.g., human gut)
+- Vital role
+- Data typically sequencing profiles, along with additional molecular layers
+
+![](figures/data-and-methods-ml4microbiome.png){fig-align="right" fig-alt="Overview figure of microbiome data types and analysis methods (ml4microbiome)."}
+
+::: notes
+
+**What to say:** define the microbiome in one sentence, name the typical data types (amplicon sequencing such as 16S, shotgun metagenomics, plus metabolomics and other layers) and explain that the figure shows the data and the methods used in the field; the course is about connecting the two.
+
+**Heads-up for the teacher:** this slide may move elsewhere in the deck. Earlier courses assumed that participants already know what a microbiome is, so go through it quickly at the start, and expand only if the group needs it.
+
+~2 min.
+
+**Idea of the slide:** a short orientation to the subject. The bullets say that a microbiome is the community of microbes and their genes in a certain habitat (for example the human gut), that it has a vital role (in health, ecosystems and so on), and that data are typically sequencing profiles along with additional molecular layers. The figure (from the ML4Microbiome project, Moreno-Indias et al. 2021) shows a human silhouette covered with microbes between the words "Data" and "Methods" and small icons for typical methods: hypothesis testing, regression, clustering, classification and dimensionality reduction.
+
+**Teaching cues:** ask who works with which data type. Next: the topic decks for Day 1.
+
+:::
+
+## Slides
+
+- [Data containers](data-containers.html){target="_blank"}
+- [Import](import.html){target="_blank"}
+
+::: notes
+
+**What to say:** point out that these are the lectures and can be reread, and that they match the exercises.
+
+**Heads-up for the teacher:** the links are relative, so they open the sibling decks on the same site and work only when the decks are published together; check this before the course.
+
+~1 min.
+
+**Idea of the slide:** links to the two topic decks for Day 1: "Data containers" and "Import". They open in a new tab.
+
+**Teaching cues:** demonstrate clicking one. Next: exercises.
+
+:::
+
+## Exercises
+
+- [Chapter 4, Exercises 1.2-1.7](https://bioconductor.org/books/release/OMA/pages/import.html)
+- [Chapter 11, all exercises](https://bioconductor.org/books/release/OMA/pages/transformation.html)
+- [Chapter 10, all exercises](https://bioconductor.org/books/release/OMA/pages/agglomeration.html)
+
+::: notes
+
+**What to say:** tell students which chapters to work on and in what order: import data into a container, agglomerate to a taxonomic rank, transform the abundances. Say that the book also has more exercises than the ones listed, for fast finishers.
+
+**Heads-up for the teacher:** chapter numbers may differ between book versions, so check them against the current book before the course.
+
+Hands-on block, about 3 h in total together with the lecture.
+
+**Idea of the slide:** the OMA book chapters to work on: Chapter 4 (import) exercises 1.2 to 1.7, and all exercises in Chapter 11 (transformation) and Chapter 10 (agglomeration). The quality-control and composition chapters appear only in a hidden comment and are not assigned.
+
+**Teaching cues:** walk around; first help with login and environment problems. Ask fast finishers to help neighbours. Next: Day 1 wrap-up.
+
+:::
+
+<!--
+- [Chapter 8, all exercises](https://bioconductor.org/books/release/OMA/pages/quality_control.html)
+
+- [Chapter 12, all exercises](https://bioconductor.org/books/release/OMA/pages/composition.html)
+-->
+
+## Day 1 — Wrap-up
+
+- **Reproducible & transparent reporting**: makes analyses verifiable and easier to reuse, review, and extend (for you and others)
+- `TreeSummarizedExperiment`: standard container for microbiome data
+- **Bioconductor** provides interoperable packages built on shared data infrastructure
+
+::: notes
+
+**What to say:** **repeat the three messages in your own words**, and link them to the exercises the students just did.
+
+~3 min.
+
+**Idea of the slide:** the three take-home messages of Day 1. (1) Reproducible and transparent reporting makes analyses verifiable and easier to reuse, review and extend. (2) TreeSummarizedExperiment is the standard container for microbiome data: abundance table, sample data, feature data and trees in one object. (3) Bioconductor provides interoperable packages built on shared infrastructure.
+
+**Teaching cues:** ask each student to name one thing they will reuse. Preview Day 2: single-omics analysis of tabular data. Next: feedback.
+
+:::
+
+## Feedback
+
+```{r}
+#| label: feedback_qr
+#| fig-alt: "QR code linking to the course feedback form"
+#| fig-width: 3.4
+#| fig-height: 3.4
+#| fig-align: center
+#| fig-cap: "https://forms.gle/iEkoNdMVp9BUnyqNA"
+qrcode::qr_code("https://forms.gle/iEkoNdMVp9BUnyqNA") |> plot()
+```
+
+::: notes
+
+**What to say:** ask students to scan and fill it in before leaving. **Wait while they do it; response rates drop when it is left for later.**
+
+~3 min.
+
+**Idea of the slide:** a QR code for the Day 1 feedback form; the form address is printed under the code as a caption. The code is generated in R at render time.
+
+**Teaching cues:** the same form is used on Day 2; Day 3 has a different one. Next: Day 2.
+
+:::
+
+# Day 2 — Tabular data analysis
+
+::: notes
+
+**What to say:** one sentence: today we analyse one data table at a time.
+
+~0.5 min.
+
+**Idea of the slide:** the divider for Day 2, "Tabular data analysis".
+
+**Teaching cues:** optionally recap Day 1 and ask about open problems. Next: the Day 2 timetable.
+
+:::
+
+## Day 2 — Tabular data analysis
+
+| Time | Activity |
+|-----------|-------------------------------------|
+| 9:00–10:00  | Lecture: analysis & visualization of tabular data (single omics) |
+| 10:00–12:00 | Subsetting, transformations, and data summaries |
+| 12:00–13:00 | Lunch break |
+| 13:00–14:00 | Univariate data analysis and visualization |
+| 14:00–16:00 | Multivariate data analysis and visualization |
+
+::: notes
+
+**What to say:** recap Day 1 in one sentence and walk through the schedule. The morning is data wrangling and summaries, the afternoon is statistics and visualisation: univariate (one value per sample, for example a diversity index) and multivariate (whole community composition).
+
+~2 min.
+
+**Idea of the slide:** the Day 2 timetable. 9:00-10:00 lecture on analysis and visualisation of tabular data (single omics); 10:00-12:00 subsetting, transformations and data summaries; 12:00-13:00 lunch; 13:00-14:00 univariate analysis and visualisation; 14:00-16:00 multivariate analysis and visualisation.
+
+**Teaching cues:** nothing to demo. Next: learning goals.
+
+:::
+
+## Learning goals
+
+Calculate, visualize, and interpret
+
+- alpha diversity
+- beta diversity
+- differential abundance/prevalence
+
+::: notes
+
+**What to say:** **stress interpretation, not only running code.** Ask what question each method answers.
+
+~1 min.
+
+**Idea of the slide:** the goals: calculate, visualise and interpret alpha diversity (diversity within a sample), beta diversity (dissimilarity between samples) and differential abundance or prevalence (which taxa differ between groups).
+
+**Teaching cues:** short. Next: the topic decks.
+
+:::
+
+## Slides
+
+- [Alpha diversity](alpha-diversity.html){target="_blank"}
+- [Beta diversity ordination](beta-diversity.html){target="_blank"}
+- [Differential abundance analysis](daa.html){target="_blank"}
+
+::: notes
+
+**What to say:** each deck corresponds to one learning goal.
+
+**Heads-up for the teacher:** check before the course that the relative links work.
+
+~1 min.
+
+**Idea of the slide:** links to the three Day 2 topic decks: alpha diversity, beta diversity ordination, and differential abundance analysis. They open in a new tab.
+
+**Teaching cues:** next: the exercises.
+
+:::
+
+## Exercises
+
+- [Chapter 13, all exercises](https://bioconductor.org/books/release/OMA/pages/alpha_diversity.html)
+- [Chapter 14, all exercises](https://bioconductor.org/books/release/OMA/pages/community_similarity.html)
+
+::: notes
+
+**What to say:** tell students which chapters to work on, and mention whether students should do differential abundance as well (it is not assigned in the slide).
+
+**Heads-up for the teacher:** the wrap-up lists maaslin3 for differential abundance, but no exercise is assigned for it; decide whether to add it. Check chapter numbers against the current book.
+
+Hands-on block.
+
+**Idea of the slide:** exercises from the OMA book: all exercises of Chapter 13 (alpha diversity) and Chapter 14 (community similarity, i.e. beta diversity). The differential abundance chapter is in a hidden comment only and is not listed.
+
+**Teaching cues:** walk around and help. Next: Day 2 wrap-up.
+
+:::
+
+<!--
+- [Chapter 16, all exercises](https://bioconductor.org/books/release/OMA/pages/differential_abundance.html)
+-->
+
+## Day 2 — Wrap-up
+
+- Alpha diversity: `mia::addAlpha()` + `miaViz::plotBoxplot()`
+- Beta diversity ordination: `mia::addMDS()`/`mia::addRDA()` + `miaViz::plotOrdination()`/`miaViz::plotRDA()`
+- Differential abundance analysis: `maaslin3::maaslin3()`
+
+::: notes
+
+**What to say:** recap with the function names students should remember. The pattern is add the result to the object, then plot it.
+
+~3 min.
+
+**Idea of the slide:** key functions of the day as package::function. Alpha diversity: mia::addAlpha() calculates diversity indices and stores them in the sample data, and miaViz::plotBoxplot() plots them by group. Beta diversity ordination: mia::addMDS() or mia::addRDA() (unconstrained or constrained ordination) with miaViz::plotOrdination() or miaViz::plotRDA(). Differential abundance: maaslin3::maaslin3().
+
+**Teaching cues:** ask a few students to say in their own words what each analysis answers. Next: feedback.
+
+:::
+
+## Feedback
+
+```{r}
+#| label: feedback_qr2
+#| fig-alt: "QR code linking to the course feedback form"
+#| fig-width: 3.4
+#| fig-height: 3.4
+#| fig-align: center
+#| fig-cap: "https://forms.gle/iEkoNdMVp9BUnyqNA"
+qrcode::qr_code("https://forms.gle/iEkoNdMVp9BUnyqNA") |> plot()
+```
+
+::: notes
+
+**What to say:** give students time to fill it in.
+
+~3 min.
+
+**Idea of the slide:** a QR code for the Day 2 feedback form, the same form as on Day 1.
+
+**Teaching cues:** announce tomorrow's topic: multi-omics. Next: Day 3.
+
+:::
+
+# Day 3 — Multi-assay data integration
+
+::: notes
+
+**What to say:** one sentence: today we combine several data types measured on the same samples.
+
+~0.5 min.
+
+**Idea of the slide:** the divider for Day 3, "Multi-assay data integration".
+
+**Teaching cues:** recap Day 2 shortly. Next: the Day 3 timetable.
+
+:::
+
+## Day 3 — Multi-assay data integration
+
+| Time | Activity |
+|-----------|-------------------------------------|
+| 9:00–10:00  | Lecture: analysis & visualization of multi-assay data (multi-omics) |
+| 10:00–12:00 | Multi-assay data analysis and visualization |
+| 12:00–13:00 | Lunch break |
+| 13:00–15:00 | Q&A and advanced techniques (time series, machine learning, simulation) |
+| 15:00–16:00 | Summary and wrap-up |
+
+::: notes
+
+**What to say:** walk through the schedule. **The afternoon topics are optional extensions; choose according to the interests of the group.**
+
+~2 min.
+
+**Idea of the slide:** the Day 3 timetable. 9:00-10:00 lecture on analysis and visualisation of multi-assay data; 10:00-12:00 multi-assay analysis and visualisation; 12:00-13:00 lunch; 13:00-15:00 Q and A and advanced techniques (time series, machine learning, simulation); 15:00-16:00 summary and wrap-up.
+
+**Teaching cues:** ask in advance what the group wants. Next: learning goals.
+
+:::
+
+## Learning goals
+
+- Import multiomics data into `MultiAssayExperiment`
+- Analyse and visualize multiomics data 
+
+::: notes
+
+**What to say:** link to Day 1: the container idea extends from one assay to several. Subsetting samples then subsets all assays.
+
+~1 min.
+
+**Idea of the slide:** two goals: build a MultiAssayExperiment (a container linking several assays through shared samples) and analyse several tables together.
+
+**Teaching cues:** ask who has several data types in their own project. Next: the final feedback.
+
+:::
+
+## Feedback
+
+```{r}
+#| label: feedback_qr3
+#| fig-alt: "QR code linking to the course feedback form"
+#| fig-width: 3.4
+#| fig-height: 3.4
+#| fig-align: center
+#| fig-cap: "https://forms.gle/rHTTNqvr9jsRQkRg6"
+qrcode::qr_code("https://forms.gle/rHTTNqvr9jsRQkRg6") |> plot()
+```
+
+::: notes
+
+**What to say:** ask students to complete it before leaving and thank them.
+
+~3 min.
+
+**Idea of the slide:** the QR code for the final course feedback. **This is a different form from Days 1 and 2.**
+
+**Teaching cues:** give real time. Next: channels.
+
+:::
+
+## Channels
+
+- Bioconductor community chat Zulip
+- GitHub issues
+- Email?
+
+::: notes
+
+**What to say:** Zulip is the place for Bioconductor questions, GitHub issues for package bugs. Asking in public helps others.
+
+**Heads-up for the teacher:** the third bullet "Email?" is an unresolved placeholder; decide which contact address to give.
+
+~2 min.
+
+**Idea of the slide:** where to continue after the course: the Bioconductor community chat on Zulip, GitHub issues for package bugs, and an email bullet that has a question mark.
+
+**Teaching cues:** next: the Finnish Society for Bioinformatics.
+
+:::
+
+## Finnish Society for Bioinformatics
+
+- Bioinformatics community in Finland
+- Biobeers, events, webinars, ...
+- Bioinformatics day in May-June 2027
+
+::: {layout-ncol=2}
+
+```{r}
+#| label: society_linkedin
+#| fig-cap: "www.linkedin.com/company/finnish-society-for-bioinformatics"
+#| fig-alt: "QR code linking to the LinkedIn page of the Finnish Society for Bioinformatics"
+#| fig-align: center
+#| fig-width: 2.2
+#| fig-height: 2.2
+qrcode::qr_code("https://www.linkedin.com/company/finnish-society-for-bioinformatics") |> plot()
+```
+
+![](figures/bioinfo_society.jpg){fig-alt="Bioinformatics society logo" width="50%"}
+
+:::
+
+::: notes
+
+**What to say:** invite students to join the society.
+
+**Heads-up for the teacher:** check the date of the next Bioinformatics day before the course.
+
+~1 min.
+
+**Idea of the slide:** an invitation to the Finnish Society for Bioinformatics, a bioinformatics community in Finland that organises Biobeers, events and webinars, with a Bioinformatics day planned for May-June 2027. The QR code (generated in R) leads to the society's LinkedIn page and the logo sits beside it.
+
+**Teaching cues:** let people scan the code. Next: acknowledgements.
+
+:::
+
+## Acknowledgements
+
+::: {.center}
+
+::: columns
+::: column{width="50%"}
+![](figures/mia_logo.png){fig-alt="mia logo" width=10%}
+![](figures/bioconductor_logo_rgb.jpg){fig-alt="Bioconductor logo" width=35%}
+:::
+:::
+  
+::: columns
+::: column{width="50%"}
+![](figures/University_of_Oulu_logo.jpg){fig-alt="University of Oulu logo" width=10%}
+![](figures/University_of_Turku.png){fig-alt="UTU logo" width=30%}
+![](figures/complifesci.png){fig-alt="CompLifeSci logo" width=25%}
+:::
+:::
+  
+::: columns
+::: column{width="50%"}
+![](figures/csc.png){fig-alt="CSC logo" width=15%}
+![](figures/bioinfo_society.jpg){fig-alt="Bioinformatics society logo" width=20%}
+:::
+:::
+
+:::
+
+::: notes
+
+**What to say:** thank the organisers, supporters and participants. End with the take-home message: **you now know where to find the tools and documentation to keep learning.**
+
+~1 min.
+
+**Idea of the slide:** logos of the supporters: mia, Bioconductor, the University of Oulu, the University of Turku, CompLifeSci, CSC and the Finnish Society for Bioinformatics.
+
+**Teaching cues:** end of the teaching. Next: closing questions.
+
+:::
+
+## References
+
+::: notes
+
+**What to say:** leave it up for closing questions and thank everyone.
+
+End of the deck.
+
+**Idea of the slide:** the references slide; the deck cites nothing, so it is empty.
+
+**Teaching cues:** nothing to present.
+
+:::

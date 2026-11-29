@@ -1,0 +1,548 @@
+---
+title: Beta diversity
+subtitle: Differences between samples, and how to see them
+execute:
+  echo: false
+  warning: false
+  message: false
+title-slide-attributes:
+  data-notes: "**What to say:** by the end they should be able to say what an ordination plot shows, which distance goes with which method, and how supervised and unsupervised methods differ. Title slide, ~1 min. **Idea of the session:** alpha diversity describes a single sample; beta diversity compares samples. Students learn what beta diversity is, why we use ordination to look at it, the main ordination methods (PCA, PCoA, RDA), and then see a short PCA demo in R. **Timing:** about 20-25 min of talk plus the demo (about 5 min) and exercises. **Prerequisites:** the transformation session (CLR) and alpha diversity. All plots use the Tengeler2020 example data from mia (27 samples, 13 labelled ADHD and 14 labelled control in the patient_status column, from three cohorts). Next: what beta diversity means."
+---
+
+## Beta diversity
+
+-   Similarity between samples
+-   Dissimilarity/distance between samples, clustering, ordination...
+-   Identify patterns of **community variation across conditions or treatments**
+
+::: notes
+
+**What to say.** Beta diversity is not one number but a family of approaches: you pick a distance or dissimilarity between each pair of samples, and then you cluster, ordinate or test the resulting distance matrix. Goal: identify patterns in the microbial profiles that relate to the study design.
+
+**Teaching cues (~1.5 min).** Ask what the students would compare between two stool samples (which taxa are present, how abundant they are, how related they are). Likely question: is there one correct beta diversity? No: different distances and methods emphasise different aspects, as we see later. Transition: the most common way to look at beta diversity is ordination.
+
+**Idea of the slide.** Defines beta diversity. It is an umbrella term for the differences between samples (as opposed to alpha diversity, which describes one sample). The bullets list what it can mean: similarity between samples, dissimilarity or distance between samples, and the analyses built on them such as clustering and ordination. The practical goal is the last bullet: to identify patterns of community variation across conditions or treatments.
+
+:::
+
+## Ordination
+
+-   Reduces high-dimensional data to a few informative axes
+-   Projects samples into lower-dimensional space while preserving distances or variance
+-   Helps identify patterns, clusters, and gradients across samples
+
+::: notes
+
+**What to say.** Each sample has hundreds or thousands of taxa, so each sample is a point in a space with that many dimensions, which we cannot draw. Ordination finds a few new axes that keep as much as possible of the structure, so that we can plot the samples in 2D. Points that are close in the plot have a similar community composition, and clusters indicate similarity.
+
+**Pitfall.** Distances in a 2D plot are only an approximation of the real distances; what is lost is on the other axes.
+
+**Teaching cues (~2 min).** Likely question: what do the axes mean? Each axis is a combination of taxa; we can inspect which taxa contribute with loadings (shown on the matrix decomposition slide). Transition: let us see the idea with only three dimensions.
+
+**Idea of the slide.** Introduces ordination with three bullets: it reduces high-dimensional data to a few informative axes; it projects the samples into a low-dimensional space while preserving distances or variance; and it helps to identify patterns, clusters and gradients across samples.
+
+:::
+
+## From many dimensions to a few
+
+```{r}
+#| label: ordination_illustration
+#| fig-width: 10
+#| fig-height: 5.5
+#| out-width: "100%"
+#| out-height: "520px"
+# Load required libraries
+library(ggplot2)
+
+set.seed(42)
+n_samples <- 50
+
+# Cluster 1: diagonal in X-Y-Z space
+cluster1 <- data.frame(
+  Taxon_X = rnorm(n_samples, mean = 2, sd = 0.5),
+  Taxon_Y = rnorm(n_samples, mean = 2, sd = 0.5),
+  Taxon_Z = rnorm(n_samples, mean = 2, sd = 0.5),
+  Cluster = "A"
+)
+
+# Cluster 2: diagonal in opposite direction
+cluster2 <- data.frame(
+  Taxon_X = rnorm(n_samples, mean = -2, sd = 1),
+  Taxon_Y = rnorm(n_samples, mean = -2, sd = 2),
+  Taxon_Z = rnorm(n_samples, mean = -2, sd = 2),
+  Cluster = "B"
+)
+
+# Cluster 3: orthogonal diagonal
+cluster3 <- data.frame(
+  Taxon_X = rnorm(n_samples, mean = 2, sd = 1),
+  Taxon_Y = rnorm(n_samples, mean = -2, sd = 2),
+  Taxon_Z = rnorm(n_samples, mean = 2, sd = 1),
+  Cluster = "C"
+)
+
+# Combine
+df <- rbind(cluster1, cluster2, cluster3)
+# install.packages("plotly") if needed
+library(plotly)
+
+# Use the previous df with a "Cluster" column
+plot_ly(
+  df,
+  x = ~Taxon_X,
+  y = ~Taxon_Y,
+  z = ~Taxon_Z,
+  color = ~Cluster,  # <-- this determines color
+  colors = c("A" = "steelblue", "B" = "forestgreen", "C" = "orange"),
+  type = "scatter3d",
+  mode = "markers",
+  marker = list(size = 4)
+) |>
+  layout(legend = list(y = 0.8))
+```
+
+::: notes
+
+**What to say.** This is a 3-dimensional plot, but a screen is 2-dimensional. If you rotate the cloud, from some angles the groups overlap and from others they separate clearly. The idea of PCA is to find the rotation that shows as much variation as possible in 2D.
+
+**Teaching cues (~2 min).** Drag with the mouse to rotate the plot live, find a view where the groups are well separated, and say that this is what PCA does automatically. The plot works only in the browser; in a printed PDF or if JavaScript fails it appears empty, so then just describe it. Transition: another way to think about it is a shadow.
+
+**Idea of the slide.** An interactive 3D scatter plot (plotly) of simulated data, made to build the idea of dimension reduction by rotating. There are three groups (A, B, C) of 50 samples each, measured on three made-up taxa (the axes Taxon_X, Taxon_Y, Taxon_Z). Group A (blue) is a compact cloud around (2, 2, 2), group B (green) is a wider cloud around (-2, -2, -2), and group C (orange) is a cloud around (2, -2, 2), so the groups lie along different diagonals of the cube.
+
+:::
+
+## Keeping the essential shape {.center}
+
+![](figures/hand_shadow.webp){fig-align="center" width="330" fig-alt="Hand shadow illustrating projection from 3D to 2D"}
+
+::: notes
+
+**What to say.** By turning the hand we can make the shadow look more or less like a hand. The best orientation is the one where the shadow still looks like the hand, so that the essential shape (the information) is preserved even though the dimensionality is lower. Ordination does the same with the data: it chooses a viewing angle that keeps the structure.
+
+**Teaching cues (~1 min).** Ask which orientation gives the most recognisable shadow. Keep it light and move on quickly. Transition: the actual methods.
+
+**Idea of the slide.** An analogy for projection: a hand lit by a lamp casts a shadow on the table. The hand is three-dimensional, the shadow is two-dimensional.
+
+:::
+
+## Ordination methods
+
+::: columns
+::: {.column width="50%"}
+-   PCA, PCoA/MDS, RDA, ...
+-   Euclidean vs non-Euclidean
+-   Unsupervised vs supervised
+:::
+
+::: {.column width="50%"}
+```{r}
+#| label: illustration
+#| fig-width: 5
+#| fig-height: 5
+#| fig-alt: "Two points A and B in a plane joined by a straight line, with dashed horizontal and vertical legs showing the Euclidean distance between them."
+
+library(ggplot2)
+
+# Define two points
+A <- c(x = 2, y = 3)
+B <- c(x = 6, y = 7)
+
+# Data frame of points
+points_df <- data.frame(
+  Sample = c("A", "B"),
+  x = c(A["x"], B["x"]),
+  y = c(A["y"], B["y"])
+)
+
+# Data for triangle lines (legs)
+triangle_df <- data.frame(
+  x = c(A["x"], A["x"], B["x"]),
+  y = c(A["y"], B["y"], B["y"])
+)
+
+# Compute distance
+dx <- B["x"] - A["x"]
+dy <- B["y"] - A["y"]
+euclid <- sqrt(dx^2 + dy^2)
+
+# Plot
+ggplot() +
+  # Points
+  geom_point(data = points_df, aes(x = x, y = y), size = 5, color = "black") +
+  geom_text(data = points_df, aes(x = x, y = y, label = Sample),
+            vjust = -1.2, size = 6) +
+
+  # Triangle lines
+  geom_path(data = triangle_df, aes(x = x, y = y), color = "gray50", linetype = "dashed") +
+
+  # Hypotenuse (Euclidean distance)
+  geom_segment(aes(x = A["x"], y = A["y"],
+                   xend = B["x"], yend = B["y"]),
+               color = "blue", size = 1.2,
+               arrow = arrow(length = unit(0.2, "cm"))) +
+
+  # Distance labels
+  annotate("text", x = (A["x"] + B["x"])/2 - 0.3, y = (A["y"] + B["y"])/2 + 0.4,
+           label = paste0("√(", dx, "^2 + ", dy, "^2) = ", round(euclid, 2)),
+           color = "blue", fontface = "italic", size = 5) +
+  annotate("text", x = A["x"] + dx/2, y = A["y"] - 0.5,
+           label = paste("Δx =", dx), size = 5) +
+  annotate("text", x = A["x"] - 0.7, y = A["y"] + dy/2,
+           label = paste("Δy =", dy), size = 5) +
+
+  coord_fixed() +
+  xlim(1, 7.5) + ylim(2, 8) +
+  labs(
+       x = "",
+       y = "") +
+  theme_minimal(base_size = 14)
+```
+:::
+:::
+
+::: notes
+
+**What to say.** Different techniques fit different goals. PCA is the most basic and commonly used, but microbiome data have a particular nature (compositional, sparse) that must be taken into account when applying it, which is why we transformed the data earlier. Euclidean distance is the ruler distance between points (the straight line, Pythagoras). There are other measures of dissimilarity, for example Bray-Curtis or UniFrac, which are used when Euclidean is not appropriate. Unsupervised means that the method does not use any sample information (such as diagnosis) in the calculation; we look afterwards at whether the result associates with some metadata, and if it does that is a robust indication of an association. In supervised methods, we tell the model to take the diagnosis (or other variables) into account.
+
+**Teaching cues (~3 min).** Only name the methods here; each gets its own slide next. Likely question: which method should I use? It depends on the question and the distance; the later slide with two views shows the difference. Transition: PCA first.
+
+**Idea of the slide.** Names the ordination methods and the two axes along which they differ. Left, three bullets: the methods (PCA, PCoA/MDS, RDA and others); Euclidean versus non-Euclidean distance; unsupervised versus supervised. Right, a small figure of two points, A at (2, 3) and B at (6, 7), joined by a straight blue line. The dashed legs show Delta-x = 4 and Delta-y = 4, and the label gives the Euclidean distance: the square root of 4 squared plus 4 squared, about 5.66.
+
+:::
+
+## Principal component analysis (PCA)
+
+::: columns
+::: {.column width="45%"}
+-   Unsupervised ordination method
+-   Euclidean distance
+-   Aitchison distance: CLR + Euclidean distance
+:::
+
+::: {.column width="55%"}
+```{r}
+#| label: pca
+#| fig-width: 6
+#| fig-height: 5
+#| out-width: "100%"
+#| fig-alt: "PCA plot of samples, coloured by patient status (ADHD or control)."
+
+library(mia)
+data("Tengeler2020")
+tse <- Tengeler2020
+# Transform data
+tse <- transformAssay(tse, method = "clr", pseudocount = 1L)
+
+library(scater)
+
+tse <- runPCA(
+    tse,
+    assay.type = "clr"
+)
+
+plotReducedDim(tse, "PCA", colour_by = "patient_status", point_size = 3) +
+    ggplot2::theme(text = ggplot2::element_text(size = 16))
+```
+:::
+:::
+
+::: notes
+
+**What to say.** Because microbiome data are compositional, CLR must be applied before PCA; PCA then preserves the variance. After running the PCA we color the points by sample information and look whether the main axes of variation relate to it. The reason for the two control sub-groups is not visible here; colouring by cohort would be a good follow-up.
+
+**Teaching cues (~3 min).** Ask students whether ADHD and control separate and how much of the variation the first two axes explain. Likely question: why CLR first? See above. Transition: PCoA allows any dissimilarity.
+
+**Idea of the slide.** Principal component analysis. Left, bullets: PCA is an unsupervised ordination method; it is based on Euclidean distance; and applying it to CLR-transformed data corresponds to the Aitchison distance (CLR followed by Euclidean distance). Right, the result for the Tengeler2020 data set. The code is hidden: it applies the CLR transformation with pseudocount 1, runs PCA with runPCA on the clr assay, and draws it with plotReducedDim coloured by patient_status.
+
+**How to read the plot.** Each point is a sample. The x-axis is PC1 (32 percent of the variance, according to the axis label) and the y-axis is PC2 (22 percent). Samples are coloured by status: ADHD (blue) and control (orange). Here the ADHD samples lie on the left and the controls on the right, so the two groups separate along PC1, with the controls forming two sub-groups, one above and one below. The sign of an axis is arbitrary.
+
+:::
+
+## Principal coordinate analysis (PCoA)
+
+::: columns
+::: {.column width="45%"}
+-   Multidimensional scaling (MDS)
+-   Unsupervised ordination method
+-   Any dissimilarity metric (e.g., Bray-Curtis dissimilarity)
+:::
+
+::: {.column width="55%"}
+```{r}
+#| label: mds
+#| fig-width: 6
+#| fig-height: 5
+#| out-width: "100%"
+#| fig-alt: "PCoA (MDS) plot of samples based on UniFrac distance, coloured by patient status."
+
+library(mia)
+data("Tengeler2020")
+tse <- Tengeler2020
+
+library(scater)
+
+tse <- addMDS(
+    tse,
+    method = "unifrac"
+)
+
+plotReducedDim(tse, "MDS", colour_by = "patient_status", point_size = 3) +
+    ggplot2::theme(text = ggplot2::element_text(size = 16))
+```
+:::
+:::
+
+::: notes
+
+**What to say.** PCoA is an extension of PCA: it starts from a distance matrix rather than from the abundance table, so it can use any distance, and it preserves the distances between samples. If Euclidean distance is chosen, PCoA is the same as PCA. The slide mentions Bray-Curtis as an example but the code uses UniFrac, which takes the relatedness of the taxa into account; both are valid choices.
+
+**Teaching cues (~3 min).** Point out that the choice of distance is made by the analyst and affects the picture. Transition: how much does the choice of method change the picture?
+
+**Idea of the slide.** Principal coordinate analysis (PCoA), also called multidimensional scaling (MDS). Left, bullets: it is an unsupervised ordination method and it accepts any dissimilarity metric (the slide gives Bray-Curtis as the example). Right, the result for Tengeler2020: the hidden code runs addMDS with method = "unifrac", which uses the phylogenetic tree, and plots with plotReducedDim coloured by patient_status.
+
+**How to read the plot.** Each point is a sample; the axes are MDS 1 and MDS 2 (here without a percentage in the axis label). ADHD samples are blue and control samples orange. As in the PCA, the two groups are separated, here the controls on the left, forming two sub-groups, and the ADHD samples on the right; axis directions are arbitrary.
+
+:::
+
+## Different methods, different views
+
+![](figures/pcoa-bray-curtis-vs-pca-aitchison.png){fig-align="center" height="490" fig-alt="PCoA with Bray-Curtis versus PCA with Aitchison distance on gut microbiota data"}
+
+::: notes
+
+**What to say.** The same data give different pictures with different methods and distances: Bray-Curtis emphasises abundant taxa and preserves pairwise distances, whereas the Aitchison distance (PCA of CLR data) accounts for compositionality and captures the largest variation among the log-ratios. So choose consciously, and report which one you used. Neither is the one true view.
+
+**Teaching cues (~2 min).** Do not over-interpret details of the figure; it is only to illustrate the message. Transition: so far unsupervised; now a supervised method.
+
+**Idea of the slide.** A static figure from a published gut microbiota study (the source, Salosensaari et al., on taxonomic signatures of long-term mortality risk, is printed at the bottom of the image). It shows the same data analysed in two ways. Left: PCoA with the Bray-Curtis dissimilarity, labelled Preserves distances. Right: PCA with Aitchison distance (CLR plus Euclidean), labelled Captures largest variation. The points are samples and colours show the dominant genus (for example Bacteroides and Prevotella). The left plot has a triangular spread with distinct colour regions, the right one is a rounder cloud of mixed colours.
+
+:::
+
+## Redundancy analysis (RDA)
+
+::: columns
+::: {.column width="45%"}
+-   Supervised ordination method
+-   Find variance explained by sample metadata
+:::
+
+::: {.column width="55%"}
+```{r}
+#| label: rda
+#| fig-width: 6
+#| fig-height: 5
+#| out-width: "100%"
+#| fig-alt: "Distance-based RDA plot of samples with arrows for the cohort and patient status variables."
+
+library(mia)
+data("Tengeler2020")
+tse <- Tengeler2020
+
+tse <- transformAssay(tse, method = "relabundance")
+
+tse <- addRDA(
+    tse,
+    formula = . ~ cohort + patient_status,
+    assay.type = "relabundance",
+    method = "bray"
+)
+
+library(miaViz)
+plotRDA(tse, "RDA", colour.by = "patient_status", point.size = 3) +
+    ggplot2::theme(text = ggplot2::element_text(size = 16)) +
+    ggplot2::scale_x_continuous(expand = ggplot2::expansion(mult = 0.35))
+```
+:::
+:::
+
+::: notes
+
+**What to say.** In RDA we give a formula, and the method finds the variation in the community that is explained by those variables. It is the distance-based extension of PCoA with covariates. It takes covariates into account, and if no covariates are specified it equals PCA. **Pitfall:** because the axes are built from the covariates, groups will always look separated, so the interpretation lies in the variance explained and the significance, not in the picture alone.
+
+**Teaching cues (~3 min).** Likely question: how is this different from PCoA? Same idea but constrained by covariates. Transition: what is going on mathematically?
+
+**Idea of the slide.** Redundancy analysis (RDA), a supervised ordination method. Left, bullets: it is supervised, and it finds the variance explained by sample metadata. Right: the hidden code transforms the data to relative abundances and then runs addRDA with the formula cohort + patient_status, the assay relabundance and method = "bray", so it is a distance-based RDA (db-RDA) with the Bray-Curtis dissimilarity, and it is plotted with plotRDA.
+
+**How to read the plot.** The axes are the constrained axes dbRDA1 and dbRDA2, and the arrows with labels show the explanatory variables: the labels give each variable level, the share of variance explained by the variable and a P value (for example patient_status control around 32 percent and the cohort levels around 17 percent, all with P about .001, as printed in the render).
+
+:::
+
+## Matrix decomposition {.smaller .nostretch}
+
+::: columns
+::: {.column width="50%"}
+-   Conceptual basis of ordination: decompose sample × taxa matrix
+
+$$
+X = U \Sigma V^T
+$$
+:::
+
+::: {.column width="50%"}
+-   **UΣ:** sample coordinates in reduced space
+-   **Σ:** importance of each axis
+-   **V:** taxa contributions
+:::
+:::
+
+```{r}
+#| label: pca2
+#| fig-width: 11
+#| fig-height: 3.3
+#| out-width: "100%"
+#| fig-alt: "Left: PCA plot of samples coloured by patient status. Right: lollipop plots of the taxa with the largest loadings on the first two principal components."
+
+library(mia)
+data("Tengeler2020")
+tse <- Tengeler2020
+# Transform data
+tse <- transformAssay(tse, method = "clr", pseudocount = 1L)
+
+library(scater)
+
+tse <- runPCA(
+    tse,
+    assay.type = "clr"
+)
+
+library(patchwork)
+p1 <- plotReducedDim(tse, "PCA", colour_by = "patient_status")
+p2 <- plotLoadings(tse, "PCA", ncomponents = 2, layout = "lollipop") & labs(y = "", x = "") & scale_x_continuous(n.breaks = 3)
+p1 + p2 + plot_layout(widths = c(0.7, 1.3)) &
+    theme(text = element_text(size = 11))
+```
+
+::: notes
+
+**What to say.** Do not derive the singular value decomposition. All the methods decompose the sample-by-taxa matrix into parts like these. The loadings tell you which taxa drive a component: taxa with large loadings are the ones that separate the samples along that axis. **Pitfall:** loadings are only easily interpretable with Euclidean distances (PCA on CLR), not for distance-based methods such as PCoA.
+
+**Teaching cues (~3 min).** Likely question: how do I find which taxa drive the pattern? Look at the loadings. Transition: now we do it ourselves.
+
+**Idea of the slide.** The conceptual basis of ordination, matrix decomposition. The sample-by-taxa matrix X is decomposed as X = U Sigma V^T. The three parts: U Sigma gives the sample coordinates in the reduced space, Sigma the importance of each axis (how much variation it carries), and V the taxa contributions (loadings). The figure shows two things made from the same PCA on CLR-transformed Tengeler2020 data: on the left the PCA plot coloured by patient status (the sample coordinates), and on the right two lollipop plots of the taxa with the largest loadings on PC1 and PC2 (the taxa labels are genera such as Bacteroides and Parabacteroides; the colour shows the sign of the loading, negative or positive).
+
+:::
+
+## Demonstration {.center}
+
+::: notes
+
+**What to say.** One sentence: now we run the PCA ourselves and look at the code line by line.
+
+**Teaching cues (~1 min).** Switch to RStudio or follow the next three slides. Have the Tengeler2020 data loaded beforehand: data("Tengeler2020") and tse <- Tengeler2020. Total demo time about 5 min.
+
+**Idea of the slide.** A section divider (no content): the start of the live PCA demo, which is built up over the next three slides.
+
+:::
+
+## {auto-animate="true" .smaller}
+
+``` r
+library(mia)
+library(scater)
+
+# Apply transformation
+tse <- transformAssay(tse, method = "rclr")
+```
+
+::: notes
+
+**What to say.** PCA is based on Euclidean distance, so the compositional data must be transformed first; rclr with Euclidean distance corresponds to the Aitchison distance. Nothing is printed, so explain what happened.
+
+**Pitfall.** The object tse must already exist (data("Tengeler2020"); tse <- Tengeler2020); this is not shown on the slide.
+
+**Teaching cues (~1 min).** Transition: run the PCA.
+
+**Idea of the slide.** Step 1 of the demo: transform the abundances. The code loads mia and scater and calls transformAssay(tse, method = "rclr"), the robust CLR, which handles zeros without needing a pseudocount (zeros are treated as missing in the calculation of the geometric mean). A new assay called rclr is added to the object, next to the original counts.
+
+:::
+
+## {auto-animate="true" .smaller}
+
+``` r
+library(mia)
+library(scater)
+
+# Apply transformation
+tse <- transformAssay(tse, method = "rclr")
+# Apply PCA
+tse <- runPCA(tse, assay.type = "rclr")
+```
+
+::: notes
+
+**What to say.** The result is stored in the reducedDim slot of the same object under the name PCA, as a matrix with one row per sample and one column per principal component, so the same object holds the data and the ordination. The explained variances are stored with it. Nothing is printed, so explain what happened. You could show reducedDimNames(tse) to confirm.
+
+**Teaching cues (~1 min).** Transition: visualize.
+
+**Idea of the slide.** Step 2 of the demo: the code now also has tse <- runPCA(tse, assay.type = "rclr"), which runs the PCA on the rclr assay with runPCA from scater.
+
+:::
+
+## {auto-animate="true" .smaller}
+
+``` r
+library(mia)
+library(scater)
+
+# Apply transformation
+tse <- transformAssay(tse, method = "rclr")
+# Apply PCA
+tse <- runPCA(tse, assay.type = "rclr")
+# Visualize
+plotReducedDim(tse, "PCA", colour_by = "patient_status")
+```
+
+```{r}
+#| label: demo
+#| fig-width: 8
+#| fig-height: 3.4
+#| fig-alt: "PCA plot of samples coloured by patient status."
+
+library(mia)
+data("Tengeler2020")
+tse <- Tengeler2020
+# Transform data
+tse <- transformAssay(tse, method = "clr", pseudocount = 1L)
+
+library(scater)
+
+tse <- runPCA(
+    tse,
+    assay.type = "clr"
+)
+
+plotReducedDim(tse, "PCA", colour_by = "patient_status") +
+    ggplot2::theme(text = ggplot2::element_text(size = 14))
+```
+
+::: notes
+
+**What to say.** Ask students to interpret the plot: do the groups separate, and how much variance do the first two axes explain? The variance explained is given in the axis labels. Remember that this is only a visual impression; to test it you need a statistical test such as PERMANOVA or RDA.
+
+**Heads-up for the teacher:** the plot under the code is computed in this deck with the clr transformation and pseudocount 1 (the same as on the PCA slide), not rclr as in the code shown, so a live run with rclr will look a little different.
+
+**Teaching cues (~2 min).** Transition: exercises.
+
+**Idea of the slide.** Step 3 of the demo: the visualization. The code adds plotReducedDim(tse, "PCA", colour_by = "patient_status"), and the PCA plot appears below the code. Each point is a sample, coloured by patient status; the axes are PC1 (32 percent) and PC2 (22 percent), and the ADHD (blue) samples are on one side and the controls (orange) on the other, with the controls in two sub-groups.
+
+:::
+
+## Exercises
+
+::: callout-tip
+## OMA online book, Chapter 15: Community similarity
+
+[microbiome.github.io/OMA › Community similarity](https://microbiome.github.io/OMA/docs/devel/pages/community_similarity.html)
+
+Exercises **1, 2, 3**
+:::
+
+::: notes
+
+**What to say.** The exercises repeat what the demo showed on other data or settings. Remind students to transform the data before running PCA.
+
+**Idea of the slide.** The exercise slide: students work on exercises 1, 2 and 3 of the Community similarity chapter (chapter 15) of the OMA online book; the link is on the slide.
+
+**Teaching cues.** Remaining session time. Circulate and help; common problems are forgetting to transform before PCA and mixing up the assay name. To close, recap in one sentence each: ordination gives a few informative axes; the method and distance you choose changes what you see; PCA and PCoA are unsupervised, RDA is supervised.
+
+:::

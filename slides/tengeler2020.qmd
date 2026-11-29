@@ -1,0 +1,190 @@
+---
+title: A Brief Introduction to Tengeler2020
+title-slide-attributes:
+  data-notes: "Title slide (~1 min). This short deck introduces the Tengeler2020 data set from the mia package: a mouse study of how gut microbiota from ADHD (attention-deficit/hyperactivity disorder) patients affects the brain and behaviour. Plan about 10 minutes: data set and population 2 min, research question 1 min, design 2 min, community diversity 2 min, correlations 1.5 min, brain and behaviour 1.5 min, tutorials 1 min. The deck is a story told with figures from the original paper; it is used as an example data set in the tutorials listed on the last slide. Learning goal: students know what is in the data set (microbiome plus behaviour plus imaging, in mice), and what its limitations are (small, cohort structure). Next: the data set and study population."
+---
+
+```{r}
+#| label: setup
+#| include: false
+library(mia)
+data("Tengeler2020", package = "mia")
+tse <- Tengeler2020
+```
+
+## Tengeler2020 {.smaller}
+
+[Tengeler2020](https://microbiome.github.io/mia/reference/mia-datasets.html) is a randomised blinded study on the effects of gut microbiome on attention-deficit/hyperactivity disorder (ADHD) in humanised mice [@Tengeler2020].
+
+![](figures/tengeler_paper.png){fig-align="center" height="120" fig-alt="Title and abstract header of the Tengeler et al. 2020 paper Gut microbiota from persons with attention-deficit/hyperactivity disorder affects the brain in mice, published in Microbiome."}
+
+Young, male, germ-free C57BL/6JOlaHsd mice (n = 27) were humanised with gut microbiome from either ADHD patients (n = 3) or healthy controls (n = 3) of matched age. Notably, the mice belonged to three different cohorts.
+
+```{r}
+#| label: tab-pop
+tab <- table(colData(tse)$patient_status, colData(tse)$cohort)
+colnames(tab) <- c("Cohort1", "Cohort2", "Cohort3")
+knitr::kable(tab)
+```
+
+::: notes
+
+**What to say.** A **germ-free** mouse has no microbiota of its own, so after transfer of human microbiota ("humanisation") the microbes in the mouse come from the chosen donor, and differences in the mouse can be linked to the donor group. **Cohort is a batch-like factor** that students must keep in mind in later analyses.
+
+**Teaching cues (~2 min).** Introduce it as a worked example of a multi-omic study that ships with mia. Likely question: why only three donors per group? Answer: it is a small experiment, so the findings are exploratory and the mice from one donor are not independent of each other; the data set is used here for teaching. Next: the research question.
+
+**Idea of the slide.** It introduces the data set and the population. Tengeler2020 (linked to the mia data set reference) is a randomised, blinded study on the effects of gut microbiome on ADHD in humanised mice (Tengeler et al. 2020). The picture is the title and abstract header of the paper (Gut microbiota from persons with attention-deficit/hyperactivity disorder affects the brain in mice, in the journal Microbiome). The text says that young, male, germ-free C57BL/6JOlaHsd mice (n = 27) were humanised with gut microbiome from either ADHD patients (n = 3) or healthy controls (n = 3) of matched age, and that the mice belonged to three cohorts. The table is computed from the data in the slide deck and shows the number of mice per patient status (rows) and cohort (columns): ADHD 4, 5 and 4 mice; control 6, 5 and 3 mice, i.e. 13 ADHD and 14 control mice.
+
+:::
+
+
+## Research Question
+
+Given its developmental importance and its association with several psychiatric disorders, does the gut microbiome alter brain structure, function or behaviour in ADHD?
+
+![](figures/tengeler_hypothesis.png){fig-align="center" height="270" fig-alt="Schematic of the hypothesis: gut microbiome from ADHD donors is transferred to humanised mice, and brain structure, brain function and behaviour are then compared."}
+
+::: notes
+
+**What to say.** The study asks about a **causal direction, microbiome to brain**, which is why germ-free mice were used: the only difference between groups is the transferred microbiota. The question marks mean that these are hypotheses to be tested.
+
+**Teaching cues (~1 min).** Read the question aloud and follow the arrows with the pointer. Next: how the study was run.
+
+**Idea of the slide.** The research question and a schematic of the hypothesis. The text reads: given its developmental importance and its association with several psychiatric disorders, does the gut microbiome alter brain structure, function or behaviour in ADHD? The schematic follows the logic top to bottom: a gut with microbes (ADHD gut microbiome) is transferred to humanised mice, and three arrows with question marks point to the outcomes: brain structure (measured by DTI, diffusion tensor imaging), brain function (resting-state fMRI) and behaviour (the OFT, MBT and NOR tests).
+
+:::
+
+
+## Study Design {.smaller}
+
+Microbiome data was obtained by **16S rRNA gene sequencing** of bacterial DNA sampled from faecal pellet on a weekly basis. Then, sequence reads were assembled into Operational Taxonomic Units (OTUs) with an NG-Tax pipeline.
+
+In addition to microbiome analysis, during the experimental period mice underwent multiple **behavioural tests** (OFT, MBT and NOR) and **neurophysiological measurements** (MRI and perfusion), creating the opportunity to perform a **multiomic analysis**.
+
+![](figures/tengeler_timeline.png){fig-align="center" width="75%" fig-alt="Timeline of the experiment showing weekly faecal sampling for 16S sequencing, behavioural tests and MRI and perfusion measurements."}
+
+::: notes
+
+**What to say.** Do not dwell on the abbreviations; they are explained in the paper. The key message is that **the same animals were measured with several methods**, so microbiome, behaviour and brain imaging can be combined.
+
+**Teaching cues (~2 min).** Use the timeline to show when each measurement happened. Next: the community results.
+
+**Idea of the slide.** The design of the experiment. Microbiome data were obtained by 16S rRNA gene sequencing of bacterial DNA from faecal pellets, sampled weekly (the figure shows the sampling days); reads were assembled into OTUs (operational taxonomic units) with the NG-Tax pipeline. In addition, the mice underwent behavioural tests (OFT, open field test; MBT, marble burying test; NOR, novel object recognition) and neurophysiological measurements (MRI and perfusion), which creates the opportunity for a multi-omic analysis.
+
+**Timeline figure.** The x axis is days 1 to 29. Mice were colonised on day 1, and booster inoculations (recolonisation) were given on days 14 and 22. Red crosses on the line mark the faecal sampling days (5, 14, 19 and 26 in the figure). The open field test was on day 12, marble burying on day 13, novel object recognition on days 20 to 21 and MRI plus perfusion on day 28 or 29.
+
+:::
+
+
+## Community Diversity {.smaller}
+
+The profile of the ADHD-related microbiome community showed minor differences from the control in terms of **alpha diversity**, but the two groups could be distinguished in terms of **beta diversity**.
+
+::::: columns
+::: {.column width="65%"}
+![Comparison of diversity between microbiota samples from ADHD mice and control mice using alpha diversity measures Observed OTUs (richness), Shannon Index, InvSimpson Index, and Phylogenetic Diversity.](figures/tengeler_alpha.png){fig-align="center" width="450" fig-alt="Box plots of four alpha diversity measures (observed OTUs, Shannon, InvSimpson, phylogenetic diversity) comparing control and ADHD mice."}
+:::
+
+::: {.column width="35%"}
+![PCoA plot of weighted UniFrac distances showing a clear separation in microbial composition between ADHD mice and control mice.](figures/tengeler_beta.png){fig-align="center" width="240" fig-alt="PCoA plot of weighted UniFrac distances in which ADHD and control mice form separate groups, with cohort shown by point shape."}
+:::
+:::::
+
+::: notes
+
+**What to say.** **Little difference within samples but a clear difference between samples** is a good illustration of why both alpha and beta diversity are examined. These are figures from the original paper, not recomputed here; the tutorials at the end reproduce this type of analysis.
+
+**Teaching cues (~2 min).** Next: taxa linked to neurobiological features.
+
+**Idea of the slide.** The paper's community diversity results. The text says that the ADHD microbiome showed minor differences from the control in alpha diversity but the two groups could be distinguished by beta diversity.
+
+**Left figure.** Box plots comparing Control (green) and ADHD (red) mice for four alpha diversity measures: Observed OTUs (richness), Shannon index, InvSimpson index and phylogenetic diversity. The boxes overlap strongly for all four: richness and phylogenetic diversity look slightly higher in ADHD, whereas Shannon and InvSimpson are slightly lower, so there is no consistent direction. Alpha diversity describes diversity within a sample.
+
+**Right figure.** A PCoA of weighted UniFrac distances (relative abundance), which are distances between samples that take the phylogenetic tree into account. Each point is a mouse; colour is treatment (ADHD red, Control blue-green) and point shape is cohort. Axis 1 explains 68.8 % and axis 2 14.1 % of the variation. ADHD and control mice occupy largely separate areas, with controls towards the top and ADHD towards the bottom, and the cohorts are mixed within each group. Beta diversity describes differences between samples.
+
+:::
+
+
+## Correlation Analysis {.smaller}
+
+Some taxa were significantly correlated with neurobiological features.
+
+::::: columns
+::: {.column width="40%"}
+![Circular representation of the different bacterial genera between miceADHD and micecontrol using LEfSe analysis (LDA score \> 2.0, p \< .05 unadjusted).](figures/tengeler_phylotree.png){fig-align="center" height="330" fig-alt="Circular cladogram of bacterial genera that differ between ADHD and control mice according to LEfSe."}
+:::
+
+::: {.column width="60%"}
+![](figures/tengeler_cor.png){fig-align="center" height="400" fig-alt="Correlation matrix between bacterial taxa and behavioural and neuroimaging measures, with significant correlations marked."}
+:::
+:::::
+
+::: notes
+
+**What to say.** The figures are dense, so do not try to read them; point to the overall pattern, that some genera relate to brain and behaviour measures, and refer to the paper. Likely question: are the p-values adjusted? The caption states that those for the LEfSe analysis are unadjusted, so results are exploratory. Next: brain and behaviour.
+
+**Idea of the slide.** Which taxa differ between groups and relate to the brain. The text says that some taxa were significantly correlated with neurobiological features.
+
+**Left figure.** A circular cladogram of the bacterial genera that differ between ADHD and control mice, found with LEfSe (linear discriminant analysis effect size; LDA score above 2.0, p below 0.05 unadjusted). The rings go from phylum at the centre outwards to genus; green and red labelled sectors mark taxa enriched in one or the other group (families such as Lachnospiraceae, Ruminococcaceae, Eubacteriaceae and Enterobacteriaceae are labelled around the edge).
+
+**Right figure.** A correlation matrix. Rows are bacterial genera, columns are the behaviour and neuroimaging measures (centre and corner duration in the open field, and the DTI measures FA and MD in the hippocampus and internal capsule) plus the genera themselves on the diagonal part. Dot colour shows the sign of the Pearson correlation (blue positive, red negative) and dot size its strength; only significant correlations (p below 0.01) are drawn. The pink rectangle marks the block of taxa against neurobiological features.
+
+:::
+
+
+## Brain and Behaviour {.smaller}
+
+Compared to healthy mice, ADHD mice exhibited more anxiety in OFT and less functional connectivity in the right visuomotor system.
+
+::::: columns
+::: {.column width="60%"}
+![](figures/tengeler_behaviour.png){fig-align="center" height="380" fig-alt="Bar charts of open field test and novel object recognition results for control and ADHD mice; ADHD mice spent less time in the centre of the open field."}
+:::
+
+::: {.column width="40%"}
+![Resting-state functional connectivity based on partial correlation analyses.](figures/tengeler_connection.png){fig-align="center" height="330" fig-alt="Matrices of resting-state functional connectivity between brain regions for control and ADHD mice and their difference."}
+:::
+:::::
+
+::: notes
+
+**What to say.** Wrap up the story: donor microbiome, microbiome differences, correlations, then brain and behaviour. **Association and a mouse model, not a clinical conclusion.**
+
+**Teaching cues (~1.5 min).** Next: tutorials that let students repeat the analysis.
+
+**Idea of the slide.** The brain and behaviour findings. The text says that compared with healthy mice, ADHD mice exhibited more anxiety in the open field test (OFT) and less functional connectivity in the right visuomotor system.
+
+**Left figure.** Bar charts of behaviour (green is control, red is ADHD). Panel A, open field: ADHD mice spent less time in the centre (p < 0.004) and more time in the corners (p < 0.017) than controls, with periphery time similar; this is read as more anxiety. Panels B and C, novel object recognition: both groups explored two identical objects equally in the familiarisation phase; in the testing phase the discrimination index of ADHD mice was lower, with a trend (p = 0.063), so not significant.
+
+**Right figure.** Resting-state functional connectivity from partial correlations between brain regions (DH, VH, AU, M1, S1, V1, each left and right). The two coloured matrices (Control, ADHD) show connectivity as z-scores; the lower matrix shows p-values of the group difference, and only a few cells are lightly coloured, i.e. the differences are limited and localised.
+
+:::
+
+
+## Tutorials
+
+::: nonincremental
+-   [Alpha Diversity](alpha-diversity.html){target="_blank"}
+:::
+
+::: notes
+
+**What to say.** Students use the Tengeler2020 data to practise alpha diversity: compute indices and compare ADHD and control. Suggest whether to do it in class or as self-study, and remind them that cohort is part of the design.
+
+**Teaching cues (~1 min).** Check that the link opens. Next: references.
+
+**Idea of the slide.** A link to the tutorial that uses this data set: Alpha Diversity (opens in a new tab).
+
+:::
+
+
+## References
+
+::: notes
+
+**What to say.** No talking needed; encourage students to read the paper for the full experimental details. Ask for questions.
+
+**Idea of the slide.** The reference list for the data set paper (Tengeler et al. 2020).
+
+:::
+

@@ -1,0 +1,247 @@
+---
+date: "2026-06"
+date-format: "MMMM YYYY"
+title: Orchestrating Microbiome Analysis with Bioconductor
+subtitle: EuroBioC2026 IN TURKU!!!
+author: Tuomas Borman
+title-slide-attributes:
+  data-notes: "Title slide. Welcome the audience to EuroBioC2026 in Turku (the conference logo is in the corner of the background). This talk (about 8 minutes: 9 slides, roughly 1 minute each) argues that the microbiome field needs a shared data container, shows how TreeSummarizedExperiment, mia and the OMA (Orchestrating Microbiome Analysis) book provide one, and ends with a call to build the community around it. The speaker is Tuomas Borman; the notes are written in the first person for the speaker, and another teacher can read them as a script. Audience: Bioconductor developers and users, not necessarily microbiome experts. Take-away: the software is important, the community is essential. Next: why data containers are at the core."
+  data-background-image: figures/EuroBioC2026.png
+  data-background-size: 15%
+  data-background-position: 2% 2%
+---
+
+```{r}
+#| label: slide
+#| include: false
+source("../R/live.R")
+```
+
+## Data containers are in core
+
+```{r}
+#| label: data_container
+#| fig-alt: "Three nested ellipses: Data container at the centre, Methods around it and Community on the outside."
+
+# Load libraries
+library(ggplot2)
+library(ggforce)
+
+# Adjusting the text positions for better alignment
+ellipse_data <- data.frame(
+    x = c(0, 0, 0),         # Centers of ellipses
+    y = c(2, 1, 0),         # Centers of ellipses
+    a = c(4, 3, 2),         # Widths of ellipses
+    b = c(3, 2, 1),         # Heights of ellipses
+    label = c("COMMUNITY", "METHODS", "DATA CONTAINER"),  # Labels for each ellipse
+    label_y = c(4, 1.75, 0) # Adjusted vertical positions for labels
+)
+
+# Plot with adjusted labels
+ggplot() +
+    geom_ellipse(data = ellipse_data, 
+                 aes(x0 = x, y0 = y, a = a, b = b, angle = 0),
+                 color = "darkgreen", fill = "grey90", alpha = 0.7) +
+    geom_text(data = ellipse_data, 
+              aes(x = x, y = label_y, label = label), 
+              size = 5, fontface = "bold") +
+    coord_fixed() +
+    theme_void()
+```
+
+::: {.notes}
+
+**What to say.** In Bioconductor the core of the software is formed by data containers. **When we agree on the data format, developers can write interoperable methods and packages, and users can combine them to analyse their data.** Without an agreed container every package would invent its own input format and nothing would fit together. The community sits on top because people who share a format can share code, documentation and support.
+
+**Teaching cues (~1.5 min).** This is the thesis of the talk, so say it clearly and come back to it at the end. Next: the container that most of Bioconductor uses.
+
+**Idea of the slide.** A diagram of three nested ellipses with labels. At the centre is the DATA CONTAINER, around it METHODS, and on the outside COMMUNITY. The picture says that each layer builds on the one inside it: methods are written against a shared container, and a community forms around the methods.
+
+:::
+
+## `r BiocStyle::Biocpkg("SummarizedExperiment")`
+<small>[@Huber2015]</small>
+
+![](figures/SE.png){fig-alt="SummarizedExperiment class" fig-align="center" width=10%}
+
+::: {.notes}
+
+**What to say.** SummarizedExperiment was developed as a generic data container for biological data analysis, and nowadays it is the main container adopted by many fields: genomics, metabolomics and others. The key idea is that data and annotations travel together, so subsetting samples or features keeps everything consistent.
+
+**Teaching cues (~1 min).** Keep it short; the details are taught in the data containers module. Next: the extension for microbiome data.
+
+**Idea of the slide.** It introduces SummarizedExperiment (Huber et al. 2015, the Bioconductor framework paper). The small picture shows the structure of the class: one or more **assays**, which are feature-by-sample matrices of measurements; **rowData**, annotation of the features (rows); **colData**, annotation of the samples (columns); and metadata for everything else.
+
+:::
+
+## `r BiocStyle::Biocpkg("TreeSummarizedExperiment")`
+<small>[@Huang2021]</small>
+
+![](figures/TreeSE.png){fig-alt="TreeSummarizedExperiment class" fig-align="center" width=10%}
+
+::: {.notes}
+
+**What to say.** The microbiome field was using a different data container, so it was like dancing the disco dance alone while everybody else is on the dance floor (the speaker's joke; a video of disco dance instructions was shared on the community Zulip chat). Huang and colleagues extended the SummarizedExperiment class to support **trees**, which are a typical way to represent bacterial phylogeny, so microbiome data could join the common Bioconductor ecosystem. **Because it extends SummarizedExperiment, all the tools for the parent class work too.**
+
+**Teaching cues (~1.5 min).** Ask the audience to compare the two pictures: same assay structure, plus trees. Next: the ecosystem built on this container.
+
+**Idea of the slide.** It introduces TreeSummarizedExperiment (Huang et al. 2021). The picture is the same structure as on the previous slide, now with trees added: one linked to the rows (features) and optionally one to the columns (samples).
+
+:::
+
+
+## Orchestrating Microbiome Analysis, OMA
+
+```{r}
+#| label: mia_stats
+#| eval: true
+
+library(BiocPkgTools)
+
+perc <- live_bioc_pkg_rank("mia")
+perc <- paste0(perc, "%")
+
+df <-live_bioc_download_stats()
+df <- df[df$Package == "mia", ]
+
+years <- firstInBioc(df)[["Year"]]:as.integer(format(Sys.Date(), "%Y"))
+
+base_url <- "https://bioconductor.org/packages/stats/bioc/mia"
+all_data <- list()
+
+for (yr in years) {
+    url <- sprintf("%s/mia_%d_stats.tab", base_url, yr)
+    # try downloading safely
+    try({
+        df <- live_read_delim(url)
+        df$Year <- yr
+        all_data[[as.character(yr)]] <- df
+    }, silent=TRUE)
+}
+
+all_data <- do.call(rbind, all_data)
+df <- all_data[all_data[["Month"]] == "all", ]
+
+last_year <- sort(df[["Year"]])[ which(sort(df[["Year"]]) == as.integer(format(Sys.Date(), "%Y")))-1 ]
+
+num_downloads <- df[df[["Year"]] == last_year, "Nb_of_distinct_IPs"]
+num_downloads <- floor(num_downloads / 1000) * 1000
+
+num_downloads <- paste0(format(num_downloads, big.mark = ","))
+```
+
+- Microbiome data science ecosystem
+- Packages (`r BiocStyle::Biocpkg("mia")` top `r if(exists("perc")) perc else "*ERROR*"` in Bioconductor)
+- Bioconductor book
+
+::: {style="text-align: right;"}
+<img src="figures/BioconductorSticker1.png" alt="Bioconductor sticker" width="200" style="margin-left: 10px;"/> <img src="figures/mia_logo.png" alt="mia logo" width="200"/>
+:::
+
+::: notes
+
+**What to say.** The data container alone is like a car without the engine. So we developed methods that implement common operations in microbiome research (the mia package family: transformation, agglomeration, diversity, ordination, and so on). We also developed a book, Orchestrating Microbiome Analysis, which has been a trend in Bioconductor: an online, executable, community-written book with worked examples.
+
+**Teaching cues (~1.5 min).** Check the percentage before presenting if you want to quote it; it comes from the live Bioconductor download statistics, with a cached copy as fallback. Next: the preprint.
+
+**Idea of the slide.** It presents OMA and the mia ecosystem. The bullets say: a microbiome data science ecosystem, packages (mia is in the top 6.81 % of Bioconductor packages by download rank; this number is computed when the slides are built and changes over time), and a Bioconductor book. The pictures at the right are the Bioconductor sticker and the mia logo.
+
+:::
+
+## 
+
+[![](figures/oma_publication.png){fig-alt="Screenshot of the bioRxiv page of the preprint Orchestrating Microbiome Analysis with Bioconductor."}](https://www.biorxiv.org/content/10.1101/2025.10.29.685036v1)
+
+::: notes
+
+**What to say.** There is now a preprint describing the framework and the book, and the audience is invited to cite it. But the work is of course not done: the next slide says what remains.
+
+**Teaching cues (~30 s).** Do not read the abstract. Next: the community.
+
+**Idea of the slide.** A screenshot of the bioRxiv page of the preprint Orchestrating Microbiome Analysis with Bioconductor. The image is a link to the preprint (click it if you present from the browser).
+
+:::
+
+## Building the microbiome community in Bioconductor
+
+- Common data standard `r BiocStyle::Biocpkg("TreeSummarizedExperiment")`
+- Interoperable software (methods from international community)
+- Shared knowledge (online book)
+- Open collaboration
+
+::: notes
+
+**What to say.** We now have the infrastructure, the methods and the documentation. **The next challenge is not technical, it is building a community** where developers, researchers and users work together on common standards and interoperable tools. A model to look up to is the tidyomics community, which has been very successful in building its community; the aim is that microbiome will have something similar in the future.
+
+**Teaching cues (~1.5 min).** Lead into the proposal on the next slide. Next: the working group proposal.
+
+**Idea of the slide.** The four ingredients of a microbiome community in Bioconductor: a common data standard (TreeSummarizedExperiment), interoperable software with methods from an international community, shared knowledge (the online book) and open collaboration.
+
+:::
+
+## 
+
+```{r}
+#| label: show_screenshot
+#| eval: true
+#| fig-alt: "Screenshot of a GitHub pull request in the Bioconductor BiocWorkingGroups repository proposing a microbiome working group."
+
+live_screenshot("https://github.com/Bioconductor/BiocWorkingGroups/pull/61", name = "github-com-bioconductor-biocworkinggroups-pull-61")
+```
+
+::: notes
+
+**What to say.** The speaker has created an official proposal to Bioconductor for a microbiome working group, and everyone is welcome to join if it is accepted. Zulip is the main discussion channel, so anyone not there yet should join. Closing message: **the software is important, the community is essential.**
+
+**Teaching cues (~1.5 min).** Heads-up for the teacher: check the status of the pull request before presenting, because the screenshot and the talking points were written at different times (the proposal may already be accepted or merged). Next: thank-you slide.
+
+**Idea of the slide.** A screenshot of a GitHub pull request, number 61 in the Bioconductor BiocWorkingGroups repository, which proposes an official microbiome working group in Bioconductor. The screenshot is taken live when the slides are built (with a cached copy as a fallback), so it shows the state of the pull request at that time.
+
+:::
+
+## Thank you for your time! {.smaller}
+
+:::{.columns}
+
+::: {.column width="50%"}
+![](figures/mia_logo.png){width="70%" fig-alt="mia logo."}
+:::
+
+::: {.column width="50%"}
+```{r}
+#| label: qrcode
+#| fig-alt: "QR code linking to the Orchestrating Microbiome Analysis online book."
+#| fig-align: center
+#| echo: false
+
+library(qrcode)
+qr_code("https://bioconductor.org/books/release/OMA/") |> plot()
+```
+
+<center><em>Orchestrating Microbiome Analysis</em> online book</center>
+
+:::
+
+:::
+
+::: notes
+
+**What to say.** Thank the audience. Point to the QR code as the way to find the book, and suggest that interested people join the Bioconductor Zulip chat.
+
+**Teaching cues (~30 s).** Leave the slide up during questions. Next: questions.
+
+**Idea of the slide.** The closing slide. On the left is the mia logo; on the right a QR code that links to the Orchestrating Microbiome Analysis online book (bioconductor.org/books/release/OMA/).
+
+:::
+
+
+## References
+
+::: notes
+
+**What to say.** No talking needed. Use this slide as the backdrop for questions. Likely questions: how does this relate to phyloseq? (TreeSummarizedExperiment is built on the SummarizedExperiment container shared across Bioconductor; the data containers module covers the comparison) and how can I contribute? (join Zulip and the working group discussion).
+
+**Idea of the slide.** The reference list for the two data container papers: Huang et al. 2021 (TreeSummarizedExperiment) and Huber et al. 2015 (the Bioconductor framework, SummarizedExperiment).
+
+:::
+

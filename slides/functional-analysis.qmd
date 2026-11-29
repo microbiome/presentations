@@ -1,0 +1,64 @@
+---
+title: Functional analysis
+title-slide-attributes:
+  data-notes: "Title slide (~1 min). A very short introduction to functional analysis of microbiome data: about 10 minutes in total, three content slides, no code, no demo and no exercise. It assumes that the audience already knows taxonomic profiling. Timing: about 3 min per content slide. Learning goals: students can explain what metagenomics adds beyond taxonomy, describe the structure of functional data (taxa, functions and the link between them) and know that the same statistical toolbox applies to functional tables. Next: what metagenomics reveals."
+---
+
+## Metagenomics
+
+- Reveals functional potential of a community, beyond taxonomy
+- Redundant genes → functional stability
+- Functional compensation: missing species can be replaced by others
+
+::: {.notes}
+
+**What to say.** **Metagenomics tells us what microbes can do, not just who is there.** Functional potential means the genes present in the community's DNA (what could be done, not necessarily what is expressed). Many different taxa carry the same genes, so the functions can stay the same even when the species composition changes: this is **redundancy**, and it gives **functional stability** and resilience. Compensation: even if one microbe goes away, another taxon can take its job in the ecosystem. Functions or genes are sometimes more interesting than names, because microbial functions matter, not which bacterium causes the effect, for instance in disease. To explore what microbes are actually doing, we need more data types, for example metabolomics (what is produced) or metatranscriptomics (what is expressed).
+
+**Teaching cues (~3 min).** Ask students: if two people have completely different species but the same functions, are their microbiomes different? Collect opinions. Next: what the data look like.
+
+**Idea of the slide.** It argues why we look at function. Three bullets: metagenomics reveals the functional potential of a community, beyond taxonomy; redundant genes give functional stability; and functional compensation means that missing species can be replaced by others.
+
+:::
+
+## Metagenomic data
+
+- Taxonomic profiles: species, genera, etc.
+- Functional profiles: genes, pathways, metabolic modules
+- Linkage: which taxa contribute to which functions
+
+::: {.notes}
+
+**What to say.** Taxonomic profiles tell who is present. Functional profiles list what genes, pathways or modules are present and in what abundance. The third element, the **linkage**, is what makes metagenomic data special: it says which bacteria carry which genes, so a function can be traced back to the taxa that contribute it. Functional profiles can be derived using tools like HUMAnN, which profiles gene families and pathways from metagenomes; stay general about details. They often complement, and for certain questions can outperform, taxonomic profiles.
+
+**Teaching cues (~3 min).** Likely question: what is HUMAnN? A tool that profiles gene families and pathways from metagenomes. Likely question: are functional tables like taxonomic tables? Yes, they are also feature-by-sample abundance tables, so they can be stored as another assay or experiment. Next: how to analyse these data.
+
+**Idea of the slide.** It describes the content of a metagenomic data set with three bullets. Taxonomic profiles: species, genera and so on. Functional profiles: genes, pathways, metabolic modules. Linkage: which taxa contribute to which functions.
+
+:::
+
+## Analysis approaches
+
+- Analyze functional data using the same methods as taxonomy
+- Integration enables multi-omics perspective
+- Do functional shifts mirror taxonomic shifts?
+
+::: {.notes}
+
+**What to say.** **The same toolbox applies to functional tables: ordination, PERMANOVA, dbRDA (distance-based redundancy analysis), differential abundance with tools such as MaAsLin.** A concrete exercise: run dbRDA or PERMANOVA on the functional data and compare the result with the one on taxonomy. This highlights cases where functions remain stable despite taxonomic changes, or the other way round. Integration means that taxonomic and functional tables (and, for example, metabolomics) of the same samples are analysed together, as in the multi-omics modules.
+
+**Teaching cues (~3 min).** This is the point to remember. No code is shown in this deck, so there is no demo or exercise; point to the OMA book for worked examples. Likely question: which method for which question? It depends on the study design; keep the answer general. Next: references.
+
+**Idea of the slide.** The take-home message, in three bullets: analyse functional data using the same methods as taxonomy; integration enables a multi-omics perspective; and do functional shifts mirror taxonomic shifts?
+
+:::
+
+## References
+
+::: notes
+
+**What to say.** Nothing to present. Close and take questions (~2 min).
+
+**Idea of the slide.** The reference slide, which is empty because this deck cites no sources.
+
+:::
+

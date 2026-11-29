@@ -1,0 +1,68 @@
+---
+pagetitle: Microbiome data science slides
+format:
+  html:
+    theme: none
+    css: [theme/tokens.css, site/style.css]
+    page-layout: custom
+    title-block-style: none
+    toc: false
+    embed-resources: true
+    minimal: true
+execute:
+  echo: false
+  warning: false
+  message: false
+---
+
+```{r}
+#| include: false
+source("site/index.R")
+```
+
+```{r}
+#| output: asis
+cat(sprintf('
+<script>try{var t=localStorage.getItem("theme");if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+<button id="theme" type="button" title="Switch light/dark mode" aria-label="Switch light/dark mode">
+<svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10zM11 1h2v3h-2V1zm0 19h2v3h-2v-3zM1 11h3v2H1v-2zm19 0h3v2h-3v-2zM4.2 5.6l1.4-1.4 2.1 2.1-1.4 1.4-2.1-2.1zm12.1 12.1 1.4-1.4 2.1 2.1-1.4 1.4-2.1-2.1zM5.6 19.8l-1.4-1.4 2.1-2.1 1.4 1.4-2.1 2.1zM17.7 7.7l-1.4-1.4 2.1-2.1 1.4 1.4-2.1 2.1z"/></svg>
+<svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 14.5A9 9 0 0 1 9.5 3a9 9 0 1 0 11.5 11.5z"/></svg>
+</button>
+<header>
+<div class="wrap">
+<img src="%s" alt="">
+<div>
+<h1>%s</h1>
+<p>%s</p>
+<input id="q" type="search" placeholder="Search slides" aria-label="Search slides" autocomplete="off">
+</div>
+</div>
+</header>
+<main class="wrap">
+%s
+<p id="none" hidden>No slides match.</p>
+</main>
+<footer class="wrap">%s</footer>
+', home$logo, esc(home$title), esc(home$intro), home$sections, home$footer))
+```
+
+```{=html}
+<script>
+document.getElementById("theme").onclick=function(){
+  var r=document.documentElement,
+      dark=r.dataset.theme?r.dataset.theme==="dark":matchMedia("(prefers-color-scheme: dark)").matches;
+  r.dataset.theme=dark?"light":"dark";
+  try{localStorage.setItem("theme",r.dataset.theme)}catch(e){}
+};
+var q=document.getElementById("q");
+q.oninput=function(){
+  var s=q.value.trim().toLowerCase(), any=false;
+  document.querySelectorAll("main section").forEach(function(sec){
+    var n=0;
+    sec.querySelectorAll("li").forEach(function(li){var ok=li.dataset.q.indexOf(s)>-1;li.hidden=!ok;if(ok)n++;});
+    sec.hidden=!n; if(n)any=true;
+  });
+  document.getElementById("none").hidden=any;
+};
+</script>
+```

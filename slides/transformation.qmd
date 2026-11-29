@@ -1,0 +1,717 @@
+---
+title: Transformation
+subtitle: Making abundances comparable and analysable
+title-slide-attributes:
+  data-notes: "**What to say:** by the end students should know why microbiome count data need transformation, what relative abundance, log and CLR do, and how to apply them with transformAssay(). Title slide, ~1 min. **Idea of the session:** microbiome count tables cannot be analysed directly with most standard statistics, so they are transformed first. The deck first shows why (three properties of the data: variability, zeros and compositionality), then builds the common transformations in increasing sophistication: relative abundance, log, and the centered log-ratio (CLR), and finishes with a short demo of mia::transformAssay(). **Timing:** whole deck about 35-40 min including the demo, plus time for the exercises. **Prerequisite:** students know what a TreeSummarizedExperiment (TreeSE) is from the data containers session. The example data set is GlobalPatterns from mia (26 samples, 19216 taxa)."
+execute:
+  echo: false
+  warning: false
+  message: false
+---
+
+## Microbiome data
+
+-   **High variability**: feature abundances vary widely across samples
+-   **Zero-inflation**: many taxa absent in most samples
+-   **Compositionality**: only relative abundances observed; total counts per sample are arbitrary
+
+::: notes
+
+**What to say.** None of these is a flaw of a particular data set, they are generic to sequencing-based microbiome data, and each requires a different fix. Transformations are the toolbox for them.
+
+**Teaching cues (~1 min).** Ask which of the three properties students have already met in their own data. Transition: look at each property in a plot, starting with variability.
+
+**Idea of the slide.** Frames the problem: three properties of microbiome count data that motivate everything in this deck.
+
+- **High variability:** abundances of the same feature vary widely across samples, and the variance grows with the abundance (the next slide shows this).
+- **Zero-inflation:** most taxa are absent (zero) in most samples. This makes the data matrix sparse and complicates statistical modelling.
+- **Compositionality:** sequencing gives only relative abundances; the total number of reads per sample is arbitrary (it depends on sequencing depth, not on how many microbes were in the sample). Only the ratios between features within a sample are informative.
+
+:::
+
+## Heteroscedasticity
+
+```{r}
+#| label: heteroscedasticity
+#| fig-alt: "Scatter plot of simulated data: relative abundance against mean relative abundance; the points spread out more and more around the rising trend line as the mean increases."
+#| fig-width: 7
+#| fig-height: 4.2
+
+library(ggplot2)
+
+set.seed(42)
+
+# Simulate heteroscedastic data: variance grows with x
+x <- seq(1, 100, length.out = 200)
+y <- 2 * x + rnorm(200, sd = x/2)  # noise increases with x
+
+df1 <- data.frame(x, y)
+
+ggplot(df1, aes(x, y)) +
+  geom_point(alpha = 0.6) +
+  geom_smooth(method = "lm", formula = y ~ x, se = FALSE, color = "#1a81a9") +
+  theme_classic(base_size = 16) +
+  labs(x = "Mean relative abundance", y = "Relative abundance")
+
+```
+
+::: notes
+
+**What to say.** In microbiome data abundant taxa are also the most variable ones. Many standard methods (linear models, PCA on raw values, correlation) assume that variance is similar across features or does not depend on the mean, so strongly mean-dependent variance lets the abundant taxa dominate the results and can mislead the tests.
+
+**Heads-up for the teacher:** this plot is simulated, not real data (the formula is y = 2x plus noise with standard deviation x/2). The y-axis is labelled Relative abundance but runs up to about 300, so it is not a real proportion. Only the shape of the cloud matters.
+
+**Teaching cues (~1 min).** Likely question: why does it matter? See above. Transition: zeros.
+
+**Idea of the slide.** A picture of heteroscedasticity: the variance of a feature increases with its mean. The scatter plot shows simulated points, with the mean abundance on the x-axis and the observed value on the y-axis. The blue line is a linear fit; the points follow the rising trend but the spread around the line grows steadily from left to right, so the cloud looks like a fan or a funnel opening to the right.
+
+:::
+
+## Zero-inflation
+
+```{r}
+#| label: zero_inflation
+#| fig-alt: "Histogram of all counts in the GlobalPatterns dataset: nearly all values are zero, with a long, thin tail of very large counts."
+#| fig-width: 7
+#| fig-height: 4.2
+
+library(miaViz)
+data("GlobalPatterns", package = "mia")
+plotHistogram(GlobalPatterns, assay.type = "counts") +
+    xlab("Count") +
+    theme(text = element_text(size = 16))
+```
+
+::: notes
+
+**What to say.** Most of the entries in a microbiome abundance table are zeros, and the nonzero counts are extremely skewed, with a few very large values. Zeros can be real absences or just too low to be detected with the sequencing depth used; we usually cannot tell which. That is zero-inflation, and it is one of the reasons that logs and pseudocounts are needed.
+
+**Teaching cues (~1 min).** Point at the bar at zero. This is real data (GlobalPatterns ships with mia). Transition: compositionality, which is the conceptually hardest of the three.
+
+**Idea of the slide.** A histogram of all the counts in the GlobalPatterns example data set (all taxa in all samples pooled together), drawn with plotHistogram from miaViz. The x-axis is the count value (running up to about 1.2 million), the y-axis is how many table entries have that value. There is one enormous bar at zero, reaching roughly 500,000, which is about the number of entries in the whole table (19216 taxa times 26 samples); the rest of the histogram is invisible because the other bars are tiny and spread over a very wide range.
+
+:::
+
+## Compositionality
+
+-   Sequencing measures **relative abundances**, not true microbial counts
+-   Values are **parts of a whole**
+-   Parts are **linked by a fixed total** (library size)
+    -   If one increases, at least one other must decrease
+
+::: notes
+
+**What to say.** A sequencer returns an arbitrary, fixed amount of reads per sample, determined by technical variation and bias and not by how many bacteria were in the sample. Because all microbes in a sample share this fixed total, we observe only shares of a whole, not absolute quantities. Most standard statistical methods assume that variables can change independently of each other. Compositional data violate this assumption (all values must sum to the same total), so changes are always relative. Ignoring this can give misleading results even when the data look reasonable.
+
+**Analogies.** A budget (spending more on one item leaves less for the others), or how you spend 24 hours in a day (more work means less time for something else).
+
+**Teaching cues (~2 min).** Keep it to the key sentence: we only see shares of a whole. Transition: a toy example that makes this concrete.
+
+**Idea of the slide.** The definition of compositional data in three bullets: sequencing measures relative abundances, not true microbial counts; values are parts of a whole; the parts are linked by a fixed total (the library size), so if one part increases, at least one other must decrease.
+
+:::
+
+## Absolute versus relative
+
+```{r}
+#| label: show_compositional
+#| fig-alt: "Two stacked bar charts of the same two samples. Left, absolute counts: taxon A triples from sample 1 to sample 2 while B and C stay equal. Right, relative abundance: the shares of B and C shrink in sample 2 although their counts did not change."
+#| fig-width: 8
+#| fig-height: 4.5
+
+library(ggplot2)
+library(dplyr)
+library(tidyr)
+library(patchwork)
+
+# Absolute counts for 3 taxa in two samples: A triples, B and C stay constant
+df <- tibble(
+    Sample = c("Sample 1", "Sample 2"),
+    A = c(50, 150),
+    B = c(25, 25),
+    C = c(25, 25)
+) |>
+    pivot_longer(-Sample, names_to = "Taxon", values_to = "Count") |>
+    group_by(Sample) |>
+    mutate(Proportion = Count / sum(Count)) |>
+    ungroup()
+
+pal <- c(A = "#1a81a9", B = "#87b13f", C = "#f2b134")
+
+p1 <- ggplot(df, aes(x = Sample, y = Count, fill = Taxon)) +
+    geom_col() +
+    labs(title = "Absolute counts", x = NULL, y = "Count") +
+    scale_fill_manual(values = pal) +
+    theme_minimal(base_size = 16)
+
+p2 <- ggplot(df, aes(x = Sample, y = Proportion, fill = Taxon)) +
+    geom_col() +
+    labs(title = "Relative abundance", x = NULL, y = "Proportion") +
+    scale_fill_manual(values = pal) +
+    theme_minimal(base_size = 16)
+
+p1 + p2 + plot_layout(guides = "collect") & theme(legend.position = "bottom")
+```
+
+::: notes
+
+**What to say.** On the right, which is all that sequencing can give us, B and C look as if they were halved in Sample 2, even though their true counts did not change. Only the denominator changed because A grew. This is compositional bias: a change in one taxon makes other taxa appear to change.
+
+**Teaching cues (~2 min).** Let students predict what the right panel will look like before you show it. The data are made up for the illustration. Key message: ask yourself whether an apparent decrease is real or just a consequence of the other parts increasing. Transition: a real study where this mattered.
+
+**Idea of the slide.** A toy example of how compositional data can mislead. The same two samples are shown in two ways with stacked bars. Left, absolute counts: Sample 1 has A = 50, B = 25, C = 25 (total 100) and Sample 2 has A = 150, B = 25, C = 25 (total 200). So taxon A triples while B and C stay exactly the same. Right, relative abundance (proportion): Sample 1 has A = 0.5, B = 0.25, C = 0.25 and Sample 2 has A = 0.75, B = 0.125, C = 0.125. Both bars reach 1.0 by construction. Colours: A is blue, B green, C yellow.
+
+:::
+
+## Relative vs. quantitative profiles {.smaller}
+
+![](figures/rmp-vs-qmp-barplots.png){fig-align="center" width="100%" fig-alt="Genus-level profiles of the same samples as relative (RMP, left) and quantitative (QMP, right) abundances."}
+
+::: aside
+RMP / QMP: relative / quantitative microbiome profiling. @Vandeputte2017
+:::
+
+::: notes
+
+**What to say.** Microbial load varies several-fold between individuals, but a relative profile hides this entirely. Two samples that look alike in the left panel can have very different absolute numbers of bacteria. QMP is a way of recovering absolute abundances, but it needs an extra measurement that is rarely available.
+
+**Teaching cues (~1-2 min).** Let students notice that the right panel has very different bar heights while the left panel is forced to 100 percent. Likely question: how is the cell count measured? By flow cytometry; do not go deeper unless asked. Transition: how this changes conclusions.
+
+**Idea of the slide.** A figure from Vandeputte et al. (2017, Nature) showing genus-level profiles of the same set of samples in two ways. Left (panel a), relative microbiome profiling (RMP): each bar is one sample, its colours are genera, and every bar is forced to the same height of 100 percent. Right (panel b), quantitative microbiome profiling (QMP): the same samples, but the relative profiles are scaled by the microbial load (cells per gram, measured by flow cytometry), so bar heights differ strongly between samples.
+
+:::
+
+## RMP vs. QMP: conclusions can flip {.smaller}
+
+![](figures/rmp-vs-qmp-crohns-disease.png){fig-align="center" width="85%" fig-alt="Cell counts are lower in Crohn's disease; Bacteroides differs between groups under RMP but not QMP, while Prevotella differs under QMP but not RMP."}
+
+::: aside
+@Vandeputte2017
+:::
+
+::: notes
+
+**What to say.** The same samples give different conclusions depending on whether the data are relative or quantitative. When the total load is lower in disease, some taxa look enriched in relative terms simply because others dropped. This can have a drastic effect on conclusions.
+
+**Teaching cues (~2 min).** Walk through panel a (load) and then panel b (genus abundance under RMP versus QMP). Likely question: do we usually have QMP data? Usually not, which is why compositional methods matter. Transition: the position of the field.
+
+**Idea of the slide.** The consequence of the previous slide, from the same study, comparing Crohn's disease (CD) patients with controls. Panel a shows microbial cell counts per gram: a boxplot per group, with a clearly lower load in CD (marked with stars for statistical significance). Panel b compares two genera, Bacteroides and Prevotella, each analysed both with relative profiling (RMP) and with quantitative profiling (QMP), for Control and CD. The significance markers are the point: Bacteroides appears significantly different between the groups with RMP but not with QMP; Prevotella is significantly different (depleted in CD) only with QMP and not with RMP.
+
+:::
+
+## Compositionality is not optional
+
+> "… microbiome datasets generated by HTS are compositional because they have an arbitrary total imposed by the instrument."
+
+> "… HTS datasets derived from microbiome studies can and should be treated as compositions at all stages of analysis."
+
+::: aside
+@Gloor2017, *Microbiome datasets are compositional: and this is not optional*
+:::
+
+::: notes
+
+**What to say.** Read the two quotes aloud and give the take-home: treat the data as compositions at every stage (filtering, normalization, testing, ordination, visualization), not only when you remember. This sets up the rest of the deck: transformations are how we do it in practice.
+
+**Teaching cues (~1 min).** Transition: the goals of a transformation.
+
+**Idea of the slide.** Two quotations from the abstract of Gloor et al. (2017), Microbiome datasets are compositional: and this is not optional (Frontiers in Microbiology). First, microbiome datasets generated by high-throughput sequencing (HTS) are compositional because they have an arbitrary total imposed by the instrument. Second, HTS datasets derived from microbiome studies can and should be treated as compositions at all stages of analysis.
+
+:::
+
+## Goals of transformation
+
+-   Mitigate biases in abundances
+-   Make features comparable across samples
+-   Meet assumptions of downstream statistical analyses
+
+::: notes
+
+**What to say.** Transformations allow standard analyses such as PCA, regression and correlation to be applied to microbiome data. There is no single best transformation; the choice depends on the problem. The following slides go through the common ones in increasing sophistication: relative abundance, log and CLR.
+
+**Teaching cues (~1 min).** Transition: relative abundance.
+
+**Idea of the slide.** The three goals of a transformation, which students should keep in mind when the individual transformations follow: mitigate biases in the abundances (such as arbitrary library size), make features comparable across samples, and meet the assumptions of downstream statistical analyses.
+
+:::
+
+## Relative abundance
+
+>_Library sizes are arbitrary_
+
+::: columns
+::: {.column width="55%"}
+$$
+\text{X}_{ij} = \frac{\text{Count}_{ij}}{\sum_{k=1}^m \text{Count}_{ik}}
+$$
+:::
+
+::: {.column width="45%"}
+*where*
+
+-   $i$ indexes the sample,
+-   $j$ indexes the taxon,
+-   $m$ is the total number of taxa.
+:::
+:::
+
+::: notes
+
+**What to say.** Walk through the formula with one concrete sample: divide each count by the sample total so that the values sum to 1 (or 100 percent). A relative abundance of 0.2 means that the taxon makes up 20 percent of this sample, independent of the total number of reads. This makes samples comparable.
+
+**Pitfall.** It fixes the library size problem but not the dependence between the values (they still sum to one) and not the skewness or the zeros.
+
+**Teaching cues (~2 min).** Make sure students can read the indices. Likely question: is this enough? No, see above. Transition: the log transform.
+
+**Idea of the slide.** The simplest transformation: relative abundance. Library sizes are arbitrary, so we remove their effect by converting counts to proportions within each sample. The formula says: X_ij = Count_ij divided by the sum of the counts of all m taxa in the same sample i. The legend explains the indices: i is the sample, j is the taxon, m is the total number of taxa.
+
+:::
+
+## Log-transformed relative abundance
+
+>_Library sizes are arbitrary and data zero-inflated_
+
+$$
+\text{X}_{ij} = \log \left( \text{Relative abundance}_{ij} + \epsilon \right)
+$$
+
+*where*
+
+-   $\epsilon$ is a small pseudocount to avoid $\log(0)$.
+
+::: notes
+
+**What to say.** The log reduces the right-skew of the abundance distribution, and makes differences among low-abundance taxa more visible (a fold change counts the same at low and high abundance). Because log(0) is undefined, a pseudocount epsilon must be added so that zeros can be handled.
+
+**Pitfall.** The result can depend on the pseudocount, which has no universal rule. Choose it deliberately and report it. The log of the relative abundance is still subject to the constant-sum constraint.
+
+**Teaching cues (~1 min).** Likely question: how to choose the pseudocount? See above. Transition: look at the effect in the data.
+
+**Idea of the slide.** The second transformation: take the logarithm of the relative abundance after adding a small pseudocount epsilon, X_ij = log(relative abundance + epsilon). The motto on the slide says that library sizes are arbitrary and the data are zero-inflated and skewed.
+
+:::
+
+## Counts, proportions, logs
+
+```{r}
+#| label: relative_abundance
+#| fig-alt: "Three histograms of GlobalPatterns abundances: raw counts and relative abundance are both dominated by a spike at zero; the log10 of relative abundance spreads the non-zero values out."
+#| fig-width: 9
+#| fig-height: 3.6
+
+library(mia)
+library(miaViz)
+library(patchwork)
+
+data("GlobalPatterns", package = "mia")
+tse <- GlobalPatterns
+tse <- transformAssay(tse, method = "relabundance")
+tse <- transformAssay(tse, assay.type = "relabundance", method = "log10",
+                      pseudocount = TRUE)
+
+p1 <- plotHistogram(tse, assay.type = "counts") +
+    xlab("Count")
+p2 <- plotHistogram(tse, assay.type = "relabundance") +
+    xlab("Relative abundance")
+p3 <- plotHistogram(tse, assay.type = "log10") +
+    xlab("log10(relative abundance)")
+p1 + p2 + p3 & theme(text = element_text(size = 13))
+```
+
+::: notes
+
+**What to say.** Dividing by the library size changes the scale but not the shape; the log is what makes the distribution of the non-zero values readable. The data are still constrained to the relative abundances (0 to 1), just on a log scale. Because the total is fixed, the values depend on each other: if one goes up, at least one of the others must go down. This is called a constraint.
+
+**Teaching cues (~2 min).** This is real data. Ask students which of the three they would rather analyse. Transition: the CLR, which also deals with the dependence between values.
+
+**Idea of the slide.** Three histograms of all GlobalPatterns values side by side, for the same data in three forms (code: transformAssay with method relabundance, then with method log10 and pseudocount = TRUE, then plotHistogram for each assay). Left: raw counts, with a huge spike at zero and a very long axis (up to about 1.2 million). Middle: relative abundance, again a spike at zero, the x-axis now runs from 0 to about 0.5. Right: log10 of relative abundance, where the x-axis runs from about -6 to 0. Here the non-zero values are spread out into a visible distribution, and a tall bar sits at the far left; this bar is the former zeros, which have all been given the log of the pseudocount.
+
+:::
+
+## Centered log-ratio (CLR) {.smaller}
+
+>_Library sizes are arbitrary and values are dependent_
+
+$$
+\text{CLR}(x_i) = \log\left(\frac{x_i}{g(x)}\right),\quad
+g(x) = \left(\prod_{j=1}^{D} x_j \right)^{1/D}
+$$
+
+-   $x_i$: abundance of bacteria $i$
+-   $g(x)$: geometric mean across all bacteria in the sample
+
+::: notes
+
+**What to say.** CLR is a standard transformation for compositional data. It accounts for the dependency between parts and the arbitrary library size, which simple relative abundance transformations cannot do. Name the pieces but do not derive it yet: the next slides build the intuition step by step.
+
+**Teaching cues (~2 min).** Transition: where does this formula come from? The intuition build-up (six short slides).
+
+**Idea of the slide.** Introduces the centered log-ratio (CLR) transformation. The formula: CLR(x_i) = log(x_i / g(x)), where g(x) is the geometric mean of all D features in the same sample (the D-th root of the product of all abundances). The bullets explain the symbols: x_i is the abundance of bacterium i and g(x) is the geometric mean across all bacteria in the sample. The motto says that library sizes are arbitrary and the values are dependent.
+
+:::
+
+## Intuition {auto-animate="true"}
+
+1. Values dependent, only ratios matter
+
+::: notes
+
+**What to say.** When we want to compare values in compositional data, only ratios make sense: it is meaningful to say that taxon A is twice as abundant as taxon B in the same sample, but the absolute amounts are not meaningful.
+
+**Teaching cues (~30 s).** Advance with the next slide.
+
+**Idea of the slide.** First step of an auto-animate build-up of the CLR intuition. The next six slides (this one and five more titled Intuition) add one line at a time, about 3 min in total. Step 1: the values are dependent, so only ratios matter.
+
+:::
+
+## Intuition {auto-animate="true"}
+
+1. Values dependent, only ratios matter
+2. Standard statistics rely on subtraction and distance
+
+::: notes
+
+**What to say.** Most statistical tests and methods (t-test, linear regression, PCA, Euclidean distance) rely on subtraction making sense, that is, on differences between values. But we have just said that the meaningful information is in ratios. So the question is how to turn ratios into differences.
+
+**Teaching cues (~30 s).** Ask the question aloud and let students think for a moment. Advance.
+
+**Idea of the slide.** Step 2 of the build-up: standard statistics rely on subtraction and distance.
+
+:::
+
+## Intuition {auto-animate="true"}
+
+1. Values dependent, only ratios matter
+2. Standard statistics rely on subtraction and distance
+
+$$
+\frac{x}{y} \;\longrightarrow\; a - b \;?
+$$
+
+::: notes
+
+**What to say.** This is exactly the situation: we have ratios and want differences. Is there a function that maps one to the other?
+
+**Teaching cues (~30 s).** Let students answer; somebody will say the logarithm. The next slide gives the answer.
+
+**Idea of the slide.** Step 2, continued: the problem posed as a formula: a ratio x divided by y should be turned into a difference a minus b, with a question mark.
+
+:::
+
+## Intuition {auto-animate="true"}
+
+1. Values dependent, only ratios matter
+2. Standard statistics rely on subtraction and distance
+    - Use log-scale
+
+$$
+\log\left(\frac{x}{y}\right) = \log(x) - \log(y)
+$$
+
+::: notes
+
+**What to say.** Taking the logarithm turns multiplicative relationships (ratios) into additive ones (differences), which makes subtraction meaningful. A difference of the logs is a log fold change. This is the first ingredient of the CLR.
+
+**Teaching cues (~30 s).** Transition: the arbitrary library size.
+
+**Idea of the slide.** Step 2, answer: the log scale. The formula: log(x / y) = log(x) minus log(y).
+
+:::
+
+## Intuition {auto-animate="true"}
+
+1. Values dependent, only ratios matter
+2. Standard statistics rely on subtraction and distance
+    - Use log-scale
+3. Library sizes are arbitrary
+
+::: notes
+
+**What to say.** The library size is the total number of reads in a sample, and it is arbitrary. This means that the overall scale of the values in each sample is arbitrary too, and carries no biological information. We want to remove the effect of this scale. How?
+
+**Teaching cues (~30 s).** Ask the question and let students suggest. Advance.
+
+**Idea of the slide.** Step 3 of the build-up: library sizes are arbitrary.
+
+:::
+
+## Intuition {auto-animate="true"}
+
+1. Values dependent, only ratios matter
+2. Standard statistics rely on subtraction and distance
+    - Use log-scale
+3. Library sizes are arbitrary
+    - Center the data
+
+::: notes
+
+**What to say.** If every value in a sample is multiplied by an arbitrary constant (the library size), then on the log scale the constant becomes a shift added to every value. Subtracting a mean (centering) removes this shift. So the second ingredient of the CLR is centering.
+
+**Teaching cues (~30 s).** Transition: a picture of what centering does.
+
+**Idea of the slide.** Step 3, answer: center the data, that is, remove the mean.
+
+:::
+
+## Centering
+
+```{r}
+#| label: centering
+#| fig-alt: "Two overlapping bell-shaped density curves: the original distribution centered near 5 and the centered version centered at 0, with an arrow labelled Centering pointing from one to the other."
+#| fig-width: 8
+#| fig-height: 4.2
+
+library(ggplot2)
+
+set.seed(123)
+
+# Original normal distribution with positive mean
+x <- rnorm(1000, mean = 5, sd = 1)
+df <- data.frame(x = x)
+
+# Centered version (subtract mean)
+x_centered <- x - mean(x)
+df_centered <- data.frame(x = x_centered)
+
+# Combine for plotting
+df_plot <- rbind(
+  data.frame(x = x, type = "Original"),
+  data.frame(x = x_centered, type = "Centered")
+)
+
+# Plot
+ggplot(df_plot, aes(x = x, fill = type)) +
+  geom_density(alpha = 0.5, position = "identity", show.legend = FALSE) +
+  geom_vline(xintercept = mean(x), linetype = "dashed", color = "#1a81a9") +
+  geom_vline(xintercept = mean(x_centered), linetype = "dashed", color = "#87b13f") +
+  scale_fill_manual(values = c(Original = "#1a81a9", Centered = "#87b13f")) +
+  annotate("segment", x = mean(x), xend = mean(x_centered), y = 0.15, yend = 0.15,
+           arrow = arrow(length = unit(0.3,"cm")), color = "black") +
+  annotate("text", x = (mean(x)+mean(x_centered))/2, y = 0.17, label = "Centering",
+           hjust = 0.5, size = 5) +
+  labs(title = "", x = "x", y = "Density") +
+  theme_minimal(base_size = 16) +
+  theme(legend.position = "none")
+
+```
+
+::: notes
+
+**What to say.** Centering means subtracting the mean from each value, so that the distribution is shifted to zero without changing its shape or spread. This is exactly what removes an arbitrary additive offset. Because we work on the log scale, the right mean to subtract is the geometric mean of the original values (which is the arithmetic mean on the log scale).
+
+**Teaching cues (~1 min).** The data are simulated and have nothing to do with microbiome counts. Transition: apply this to the logs.
+
+**Idea of the slide.** A generic simulated illustration of centering. Two bell-shaped density curves overlap: the original distribution (blue, right) is centered near 5 and the centered version (green, left) near 0. The dashed vertical lines mark the two means and an arrow labelled Centering points from the original to the centered distribution. The x-axis is the value, the y-axis the density.
+
+:::
+
+## Centering the logs
+
+$$
+\begin{aligned}
+\text{CLR}(x_i) &= \log\left(\frac{x_i}{g(x)}\right) \\[2mm]
+&= \log(x_i) - \log(g(x))
+\end{aligned}
+$$
+
+::: notes
+
+**What to say.** We remove the mean from each log value, which is the centering step. Because the logs of ratios become differences, the log of the ratio of x_i to the geometric mean g(x) is the same as log(x_i) minus log(g(x)).
+
+**Teaching cues (~1 min).** Ask: why do we subtract the geometric mean and not the usual mean? The next slide answers. Transition.
+
+**Idea of the slide.** Putting the two ingredients together. The formula: CLR(x_i) = log(x_i / g(x)) = log(x_i) - log(g(x)). That is: take the log of the value and subtract the log of the geometric mean of the sample.
+
+:::
+
+## Why the geometric mean?
+
+$$
+\text{Arithmetic mean} = \frac{2 + 8 + 32}{3} = \frac{42}{3} = 14
+$$
+
+$$
+\begin{aligned}
+\text{Geometric mean} &= \sqrt[3]{2 \cdot 8 \cdot 32} \\[2mm]
+&= \exp\left( \frac{\log 2 + \log 8 + \log 32}{3} \right) \\[2mm]
+&= 8
+\end{aligned}
+$$
+
+::: notes
+
+**What to say.** The geometric mean is simply the arithmetic mean on the log scale, brought back to the original scale with exp. Since the values are now in logarithmic space, the geometric mean is the correct mean to subtract: subtracting the log of the geometric mean is the same as subtracting the ordinary mean of the logs. Note that the geometric mean (8) is the middle value of this ratio-like series 2, 8, 32 (each is four times the previous one), whereas the arithmetic mean (14) is pulled up by the large value.
+
+**Teaching cues (~2 min).** Let students verify the numbers. Transition: recap.
+
+**Idea of the slide.** A worked numerical example comparing the arithmetic and the geometric mean of the three values 2, 8 and 32. The arithmetic mean is (2 + 8 + 32) / 3 = 42 / 3 = 14. The geometric mean is the cube root of 2 times 8 times 32 (that is, the cube root of 512), which equals exp((log 2 + log 8 + log 32) / 3) = 8.
+
+:::
+
+## Intuition: summary
+
+1. Values dependent, only ratios matter
+2. Standard statistics rely on subtraction and distance
+    - Use log-scale
+3. Library sizes are arbitrary
+    - Center the data
+
+
+::: notes
+
+**What to say.** The CLR converts compositional data into a format where subtraction, distances and correlations make sense; it solves both the dependency and the library size problems. Tie each point to its part of the formula: the log comes from step 2, and subtracting the log of the geometric mean comes from step 3.
+
+**Teaching cues (~1 min).** Transition: the full formula in one place.
+
+**Idea of the slide.** The same three-step list as before, now complete: (1) the values are dependent, only ratios matter; (2) standard statistics rely on subtraction and distance, so use the log scale; (3) library sizes are arbitrary, so center the data.
+
+:::
+
+## Centered log-ratio (CLR)
+
+$$
+\begin{aligned}
+\text{CLR}(x_i) &= \log\left(\frac{x_i}{g(x)}\right) \\[2mm]
+&= \log(x_i) - \log(g(x)) \\[2mm]
+&= \log(x_i) - \frac{1}{D}\sum_{j=1}^{D}\log(x_j)
+\end{aligned}
+$$
+
+::: notes
+
+**What to say.** Take the logarithm of the values, so that ratios become subtractions (what we want in Euclidean space), and center the values to mean zero within each sample. Interpretation: a CLR value shows how a feature compares with the sample's geometric mean; positive means enriched (above the sample's geometric mean) and negative means depleted. The magnitude has a fold-change interpretation on the log scale.
+
+**Teaching cues (~1 min).** Transition: when to use it and its caveats.
+
+**Idea of the slide.** The CLR formula written out in three equivalent forms: CLR(x_i) = log(x_i / g(x)) = log(x_i) - log(g(x)) = log(x_i) minus the average of the logs of all D features in the sample (one over D times the sum over j of log x_j).
+
+:::
+
+## CLR in practice
+
+-   Removes compositional constraints (constant sum)
+-   Values centered around zero, symmetric
+-   Allows standard statistical tools (PCA, correlations)
+-   [Debate on whether it is necessary in DA](https://www.biorxiv.org/content/10.1101/2025.02.13.638109v1.full.pdf){preview-link="true"}
+
+::: notes
+
+**What to say.** CLR is widely used in microbiome analysis because it removes the compositional constraint and often makes the data more normally distributed. Recent benchmark studies point out limitations in differential abundance (DA) analysis: it can lack sensitivity and may produce paradoxical results in low-diversity microbiomes. CLR values are also harder to interpret than relative abundances because each value depends on all the other features in the sample. Despite this, CLR remains a standard, especially for methods that assume Euclidean space (PCA, correlations).
+
+**Teaching cues (~2 min).** Give both sides. Likely question: does CLR solve everything? No. Transition: see its effect on the data.
+
+**Idea of the slide.** Practical summary and caveats of the CLR, in four bullets. CLR removes the compositional constraint (constant sum), the values are centered around zero and symmetric, it allows standard statistical tools (PCA, correlations) to be used, and the last bullet links to a bioRxiv preprint on the debate about whether it is necessary in differential abundance analysis (the link opens as a preview on the slide).
+
+:::
+
+## Counts versus CLR
+
+```{r}
+#| label: clr
+#| fig-alt: "Two histograms: raw counts dominated by a spike at zero, and CLR-transformed values centered around zero with a long right tail."
+#| fig-width: 8
+#| fig-height: 3.6
+
+library(mia)
+library(miaViz)
+library(patchwork)
+
+data("GlobalPatterns", package = "mia")
+tse <- GlobalPatterns
+tse <- transformAssay(tse, method = "clr", pseudocount = TRUE)
+
+p1 <- plotHistogram(tse, assay.type = "counts") +
+    xlab("Count")
+p2 <- plotHistogram(tse, assay.type = "clr") +
+    xlab("CLR abundance")
+p1 + p2 & theme(text = element_text(size = 15))
+```
+
+::: notes
+
+**What to say.** The CLR values are not constrained to a fixed range, they go from negative to positive and are roughly centered around zero, so the data are more suitable for methods that assume Euclidean geometry. The spike remains because zeros are replaced by a pseudocount, so the zero-inflation is not gone, just hidden at one value. pseudocount = TRUE lets mia choose a pseudocount automatically (see the help page of transformAssay for the rule); you can also give a number.
+
+**Teaching cues (~1 min).** Compare with the earlier histograms. Transition: how to choose a transformation.
+
+**Idea of the slide.** Two histograms of the GlobalPatterns data: raw counts (left) and CLR-transformed values (right), made with transformAssay(tse, method = "clr", pseudocount = TRUE). The left panel is the familiar spike at zero with the axis up to about 1.2 million. In the right panel the x-axis (CLR abundance) runs from about -2 to 15. There is a tall peak near zero, which includes the former zeros: they all receive the same value because the pseudocount is the same for all of them. The non-zero values form a long right tail.
+
+:::
+
+## Correct transformation depends on
+
+1. Your research question
+2. The analysis method
+
+>_Use the simplest justified approach that works_
+
+::: notes
+
+**What to say.** There is no universally best transformation. The best one depends on what you want to learn and on the statistical methods you plan to use. Often a simple, well-justified approach works well in practice, so do not use something complicated without a reason, and always document the choice. There is a growing body of benchmarking literature, which is summarized in the OMA online book (point to the relevant sections).
+
+**Teaching cues (~1 min).** Transition: live demo.
+
+**Idea of the slide.** The take-away message of the first half of the session: the correct transformation depends on (1) your research question and (2) the analysis method, and the slogan is: use the simplest justified approach that works.
+
+:::
+
+
+## Demonstration
+
+```{r}
+#| label: transformation
+#| echo: true
+library(mia)
+data("GlobalPatterns", package = "mia")
+tse <- GlobalPatterns
+
+tse <- transformAssay(tse, method = "relabundance")
+tse <- transformAssay(tse, method = "clr", pseudocount = TRUE)
+assayNames(tse)
+```
+
+::: notes
+
+**What to say.** Transformations are stored next to the original data in the TreeSE (this is the multiple assays property from the data containers session). The assay.type argument selects which assay is transformed (the default is counts). The pseudocount is needed in the CLR because of zeros.
+
+**Teaching cues (~3 min live demo).** Run the chunk. If time permits, show assay(tse, "clr")[1:5, 1:5] to look at the values, and plot a histogram of one of the assays. Transition: exercises.
+
+**Idea of the slide.** The code of the live demo, with its output shown below (the code is displayed). The chunk loads mia and the GlobalPatterns data set into tse, then adds a relative abundance assay with transformAssay(tse, method = "relabundance"), then a CLR assay with transformAssay(tse, method = "clr", pseudocount = TRUE), and finally prints assayNames(tse).
+
+**Expected output.** The names of the three assays stored in the same object: "counts" "relabundance" "clr". Each transformAssay call adds a new assay to the object and keeps the previous ones, so the raw counts stay available.
+
+:::
+
+## Exercises
+
+::: callout-tip
+## OMA online book, Chapter 12: Transformation
+
+[microbiome.github.io/OMA › Transformation](https://microbiome.github.io/OMA/docs/devel/pages/transformation.html)
+
+**All exercises**
+:::
+
+::: notes
+
+**What to say.** The exercises use the functions from the demo. Encourage students to compare how different transformations change the distribution of the values.
+
+**Idea of the slide.** The exercise slide: students work through the exercises of the Transformation chapter (chapter 12) of the OMA online book, link on the slide.
+
+**Teaching cues.** Set aside as much time as the course allows, for example 15-20 min. Circulate and check that everyone can run transformAssay() and knows how to inspect assayNames(). Typical problems: forgetting to specify assay.type when transforming an already transformed assay, or forgetting the pseudocount when the data have zeros.
+
+:::
+
+## References
+
+::: {#refs}
+:::
+
+::: notes
+
+**What to say.** Nothing; it is for reference when the slides are shared. Point students to these papers for further reading on compositionality.
+
+**Idea of the slide.** The bibliography slide for the cited papers: Gloor et al. 2017 and Vandeputte et al. 2017.
+
+**Teaching cues.** End of the deck.
+
+:::

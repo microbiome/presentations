@@ -1,0 +1,376 @@
+---
+title: Multi-table methods
+subtitle: Classical approaches for integrating multiple data tables
+execute:
+  echo: true
+  eval: false
+  warning: false
+  message: false
+format:
+  revealjs:
+    smaller: true
+title-slide-attributes:
+  data-notes: "Total ~35 min (overview and data 4 min, global association 8 min, sparse CCA 8 min, more than two tables 4 min, prior knowledge 5 min, summary 2 min). Goal: students know the classical tools for testing and exploring associations between two or more tables measured on the same samples, and when to use which. Prerequisites: PCA and correlation, and the idea of a MultiAssayExperiment. These methods come from the French school of multivariate analysis and from ecology; they are fast, easy to interpret and a good first step before latent factor models such as MOFA2 or Joint-RPCA (see the multi-omics and Joint-RPCA slides). Code chunks are not evaluated in the slides, so the slides show code but no plots; the results quoted were obtained beforehand with mia 1.20. Do not expect identical numbers if students run the code with another package version. Next: the overview."
+---
+
+## Overview
+
+<!--
+Content adapted from S. Holmes, "Multidomain methods: using the data,
+all the data", lecture at the Statistics for Microbiome Data workshop,
+Pune, December 2019, and from Holmes & Huber (2019) Modern Statistics
+for Modern Biology, Chapter 9. Code rewritten for mia and
+MultiAssayExperiment. Code chunks are not evaluated when rendering;
+the reported results were obtained by running the code with mia 1.20.
+-->
+
+Multi-omics studies measure **several tables on the same samples**
+(taxa, metabolites, host markers, ...).
+
+Before fitting latent factor models such as MOFA2 or Joint-RPCA, classical
+multivariate statistics offers simple tools to
+
+- test whether two tables are **associated at all**
+- select the **features** that drive the association
+- combine **more than two tables** into a common view
+- use **prior structure**, such as the phylogenetic tree
+
+Adapted from @Holmes2019lecture and @Holmes2019msmb [Ch. 9].
+
+::: {.notes}
+
+**What to say.** The four bullets are also the four sections of the deck, so use them as an agenda. Stress that these methods are descriptive and exploratory screening tools: an association between tables is not causation.
+
+**Teaching cues (~2 min).** Ask students which multi-omics data they have worked with. Transition: the example data set used throughout the first half.
+
+**Idea of the slide.** It frames the whole deck. A multi-omics study measures several tables on the same samples (taxa, metabolites, host markers, and so on). Before fitting latent factor models, classical multivariate statistics offers four simple tools, listed as bullets: test whether two tables are **associated at all**, select the **features** that drive the association, combine **more than two tables** into one common view, and use **prior structure** such as the phylogenetic tree. The material is adapted from Holmes' 2019 lecture and from Holmes and Huber, Modern Statistics for Modern Biology, chapter 9, with code rewritten for mia and MultiAssayExperiment.
+
+:::
+
+## Example data
+
+Rat cecum samples with microbiota, metabolites and biomarkers
+(`HintikkaXOData` in mia)
+
+```{r}
+#| label: example-data
+library(mia)
+library(MultiAssayExperiment)
+data("HintikkaXOData", package = "mia")
+mae <- HintikkaXOData
+# Microbiota: genus level, clr
+mae[[1]] <- agglomerateByRank(mae[[1]], rank = "Genus")
+mae[[1]] <- transformAssay(mae[[1]], method = "clr", pseudocount = TRUE)
+
+# Metabolites: log10 NMR signals
+mae[[2]] <- transformAssay(mae[[2]], assay.type = "nmr", method = "log10")
+# Sample x feature matrices with matching samples
+x <- t(assay(mae[[1]], "clr"))
+y <- t(assay(mae[[2]], "log10"))
+y <- y[, colSums(is.na(y)) == 0]   # drop metabolites with missing values
+```
+
+40 samples; 262 genera; 30 metabolites
+
+::: {.notes}
+
+**What to say.** All methods that follow need the **same samples, in the same order, in both tables**. In a MultiAssayExperiment the sample map takes care of this; here the column names of the two experiments are identical, so the matrices line up.
+
+**Teaching cues (~2 min).** Likely question: why different transformations? CLR is suited to compositional counts, log10 to positive continuous concentrations. Next: the first section.
+
+**Idea of the slide.** It introduces the data and the preprocessing for the code on the next slides. The data are `HintikkaXOData` from mia: rat cecum samples with microbiota, metabolite (NMR) and biomarker measurements stored as a MultiAssayExperiment.
+
+**Code, line by line.** `data("HintikkaXOData")` loads the MultiAssayExperiment `mae`. The first experiment (microbiota) is agglomerated to genus with `agglomerateByRank()` and transformed with the centred log-ratio (clr) using `transformAssay()` with a pseudocount, because the data are compositional and contain zeros. The second experiment (metabolites) is log10-transformed (`method = "log10"` on the assay nmr). Then `x` and `y` are built as sample-by-feature matrices: `t(assay(...))` transposes so that **samples are rows** and features columns, which is what the classical methods expect. The last line drops metabolites that have missing values.
+
+**Sizes (given on the slide).** 40 samples, 262 genera and 30 metabolites.
+
+:::
+
+# Are two tables associated?
+
+::: {.notes}
+
+**What to say.** The question is whether the two tables, taken as a whole, are associated at all. Only if so does it make sense to ask which features drive the association.
+
+**Idea of the slide.** Section divider for section 1 of 4: testing global association between two tables (about 8 min).
+
+**Teaching cues.** Next: the tests.
+
+:::
+
+## Global association between tables
+
+Test the tables as a whole before looking at feature pairs.
+
+- **Mantel test** [@Mantel1967]: correlation between the two sample distance
+  matrices; significance by permutation
+- **RV coefficient** [@Robert1976]: a "correlation between tables",
+  between 0 and 1
+
+$$
+RV(X, Y) = \frac{\mathrm{tr}(XX^\top YY^\top)}
+{\sqrt{\mathrm{tr}\big((XX^\top)^2\big)\,\mathrm{tr}\big((YY^\top)^2\big)}}
+$$
+
+- **Co-inertia analysis** [@Doledec1994]: shared axes of co-variation
+  between two tables measured on the same samples
+
+Review: @Josse2016
+
+::: {.notes}
+
+**What to say.** **Do not derive the RV formula; say it is a matrix analogue of the squared correlation.** The RV coefficient is sensitive to the number of features, so compare it with its permutation distribution instead of reading the raw value alone. Co-inertia analysis is implemented in ade4 (`coinertia`).
+
+**Teaching cues (~4 min).** Likely question: Mantel or RV? Both give a global answer; RV compares the tables directly, Mantel compares distances (and so allows any distance, for example Bray-Curtis). Next: running them in R.
+
+**Idea of the slide.** Three ways to test the association of two tables as a whole, before looking at feature pairs.
+- **Mantel test**: computes a sample distance matrix in each table, correlates the two distance matrices, and assesses significance by permuting the samples.
+- **RV coefficient**: a "correlation between tables" that lies between 0 and 1. The formula uses the traces of products of the cross-product matrices XX' and YY' (X and Y are column-centred); it is a matrix analogue of the squared correlation coefficient and generalises it from two variables to two tables.
+- **Co-inertia analysis**: finds shared axes of co-variation between two tables measured on the same samples.
+
+A review by Josse and Holmes (2016) is cited.
+
+:::
+
+## Global association in R
+
+```{r}
+#| label: global-association-in-r
+# Mantel test: Euclidean distances on clr / log10 data
+vegan::mantel(dist(x), dist(y), permutations = 999)
+
+# RV coefficient with a permutation test
+ade4::RV.rtest(as.data.frame(x), as.data.frame(y), nrepet = 999)
+```
+
+In this data:
+
+- Mantel r = 0.23 (p = 0.001)
+- RV = 0.48 (p = 0.001; expected under permutation 0.20)
+
+➡️ Microbiota and metabolite profiles are associated, but **which
+features** drive this?
+
+::: {.notes}
+
+**What to say.** Both permutation p-values are small, so **microbiota and metabolite profiles are associated**, but the tests do not say which features drive this. The arrow at the bottom is the transition to the next section. The correlations themselves are modest (Mantel r about 0.23), so the association is real but not overwhelming.
+
+**Teaching cues (~3 min).** Run the code live if students have vegan and ade4 installed; otherwise just read the numbers. Likely question: why 999 permutations? So that the smallest possible p-value is 0.001; more permutations give finer p-values.
+
+**Idea of the slide.** The two global tests in R. `vegan::mantel(dist(x), dist(y), permutations = 999)` computes Euclidean distances between samples in each table (on clr and log10 data) and correlates them, with 999 permutations. `ade4::RV.rtest(as.data.frame(x), as.data.frame(y), nrepet = 999)` computes the RV coefficient and a permutation p-value.
+
+**Results (given on the slide, code is not evaluated).** Mantel r = 0.23 (p = 0.001); RV = 0.48 (p = 0.001), where the value expected under permutation is about 0.20. So the observed RV is more than twice the value that random pairing of samples gives.
+
+:::
+
+# Sparse CCA
+
+::: {.notes}
+
+**What to say.** We move from tables to features.
+
+**Idea of the slide.** Section divider for section 2 of 4: Sparse CCA, finding which features drive an association (about 8 min).
+
+**Teaching cues.** Next: why ordinary CCA fails.
+
+:::
+
+## Many more features than samples
+
+- **Canonical correlation analysis (CCA)** finds linear combinations of the
+  features in each table that are maximally correlated
+- Classical CCA needs more samples than features: it overfits omics data
+- **Sparse CCA** adds an L1 penalty and keeps only a few features from each
+  table [@Witten2009]
+- Use it as a **screening** step, then visualize the selected features
+  (e.g. PCA biplot)
+
+::: {.notes}
+
+**What to say.** The selected features are one good explanation of the covariation, not necessarily the only one. The penalties are tuning parameters; choose them by permutation (`PMA::CCA.permute`) or cross-validation.
+
+**Teaching cues (~3 min).** Likely question: why not ordinary CCA? With more features than samples the correlation can be made perfect by chance, so a penalty is needed. Next: a published example.
+
+**Idea of the slide.** It explains why sparse CCA is needed. **Canonical correlation analysis (CCA)** finds a linear combination of the features in each table such that the two combinations are maximally correlated. Classical CCA needs more samples than features; with omics data (many more features than samples) it overfits, because a perfect correlation can be obtained by chance. **Sparse CCA** adds an L1 penalty (as in the lasso), which sets most feature weights to exactly zero and keeps only a few features from each table (Witten et al. 2009). The last bullet gives the recommended use: as a **screening** step, then visualise the selected features, for example with a PCA biplot.
+
+:::
+
+## Example: microbiota and metabolites
+
+Mouse gut, two diets, wild type vs. knockout [@Kashyap2013]:
+
+- 12 samples; 637 metabolite features; 20,609 taxa (filtered first)
+- Sparse CCA selected **5 taxa and 15 metabolites**
+- Correlation between the two selected combinations: **0.97**
+- PCA of the 20 selected features separated the **two diets**
+
+Analysis from @Holmes2019msmb [Ch. 9].
+
+::: {.notes}
+
+**What to say.** The point is the workflow: a huge number of features is reduced to a small set that can be interpreted, and the reduced set then reveals structure (diet) in an ordinary PCA. Be careful: with only 12 samples a correlation of 0.97 between selected combinations is partly an artefact of selecting the best features, so do not overinterpret it.
+
+**Teaching cues (~2 min).** Stress that these numbers are for illustration and come from the book, not from the rat data used in the code on the next slide. Next: the code.
+
+**Idea of the slide.** A published example of sparse CCA, from Kashyap et al. (2013) as analysed in the Holmes and Huber book (chapter 9): mouse gut microbiota and metabolites, with two diets and wild-type versus knockout mice. The data have 12 samples, 637 metabolite features and 20,609 taxa (filtered before the analysis). Sparse CCA selected **5 taxa and 15 metabolites**; the correlation between the two selected combinations was **0.97**; and a PCA of the 20 selected features separated the **two diets**.
+
+:::
+
+## Sparse CCA in R
+
+```{r}
+#| label: sparse-cca-in-r
+cc <- PMA::CCA(x, y,
+               typex = "standard", typez = "standard",
+               penaltyx = 0.15, penaltyz = 0.15)
+
+# Selected features
+colnames(x)[cc$u[, 1] != 0]
+colnames(y)[cc$v[, 1] != 0]
+cc$cors
+
+# PCA of the selected features only
+selected <- cbind(x[, cc$u[, 1] != 0], y[, cc$v[, 1] != 0])
+pca <- prcomp(selected, scale. = TRUE)
+```
+
+In `HintikkaXOData`: 10 genera and **butyrate** selected;
+correlation 0.88
+
+::: {.notes}
+
+**What to say.** Selection is the key output: a short list of candidate taxa and a metabolite to follow up. Butyrate, a short-chain fatty acid produced by gut bacteria, is a plausible link, but this is a hypothesis, not proof.
+
+**Teaching cues (~3 min).** Likely question: how are the penalties chosen? See the note above (permutation or cross-validation). Next: more than two tables.
+
+**Idea of the slide.** Sparse CCA on the rat data. `PMA::CCA(x, y, typex = "standard", typez = "standard", penaltyx = 0.15, penaltyz = 0.15)` fits sparse CCA with L1 penalties of 0.15 on each table. Penalties lie between 0 and 1: **smaller values give sparser solutions**, and these values are for illustration. `colnames(x)[cc$u[, 1] != 0]` and `colnames(y)[cc$v[, 1] != 0]` list the features with non-zero weight on the first canonical component; `cc$cors` gives the correlation between the two components. The last two lines build a matrix of only the selected features and run `prcomp()` with scaling, the PCA of the selected features.
+
+**Results (given on the slide).** In `HintikkaXOData`, 10 genera and the metabolite **butyrate** were selected, with correlation 0.88.
+
+:::
+
+# More than two tables
+
+::: {.notes}
+
+**What to say.** Everything so far compared two tables. Real studies often have three or more.
+
+**Idea of the slide.** Section divider for section 3 of 4: more than two tables (about 4 min). It is mostly conceptual; there is no code.
+
+**Teaching cues.** Next: the compromise.
+
+:::
+
+## A "compromise" across tables
+
+- Compute the RV coefficient between **every pair of tables**
+- Weight each table by how well it agrees with the others
+- The weighted combination is the **compromise**: ordinate it and project
+  each table onto it to see where tables agree or differ
+- Classical methods: **STATIS** [@Lavit1994; @Abdi2012],
+  **multiple factor analysis** [@Escofier1994],
+  **multiple co-inertia analysis** [@Chessel1996]
+- Latent factor models (MOFA2, Joint-RPCA) pursue a related goal in a
+  probabilistic or robust low-rank framework
+
+::: {.notes}
+
+**What to say.** The compromise is a consensus configuration of the samples that all tables roughly agree on. Tables that agree more get more weight. R implementations: ade4 (`statis`, `mcoa`) and FactoMineR (`MFA`). With the three HintikkaXOData experiments, the compromise would combine microbiota, metabolites and biomarkers.
+
+**Teaching cues (~3 min).** Keep it conceptual. Likely question: how does this relate to MOFA2? Both find shared structure across tables; the classical methods are simpler and non-probabilistic. Next: using prior knowledge.
+
+**Idea of the slide.** How to combine several tables. The idea in four steps: compute the RV coefficient between **every pair of tables**; weight each table by how well it agrees with the others; the weighted combination is the **compromise**; ordinate the compromise and project each table onto it to see where tables agree or differ. The classical methods are **STATIS** (Lavit et al. 1994, Abdi et al. 2012), **multiple factor analysis** (MFA, Escofier and Pages 1994) and **multiple co-inertia analysis** (MCIA, Chessel and Hanafi 1996). Latent factor models such as MOFA2 and Joint-RPCA pursue a related goal in a probabilistic or robust low-rank framework.
+
+:::
+
+# Prior knowledge
+
+::: {.notes}
+
+**What to say.** Features are not interchangeable: related taxa tend to behave alike, and a tree encodes that.
+
+**Idea of the slide.** Section divider for section 4 of 4: prior knowledge, namely the phylogenetic tree (about 5 min).
+
+**Teaching cues.** Next: tree-aware ordination.
+
+:::
+
+## The phylogenetic tree
+
+- Taxa are not independent features: related taxa often behave alike
+- **DPCoA** (double principal coordinate analysis) uses phylogenetic
+  distances between taxa in the ordination [@Pavoine2004; @Purdom2011]
+- **Adaptive generalized PCA** tunes how strongly the tree is used, from
+  ignoring it (PCA) to relying on it fully (DPCoA) [@Fukuyama2019]
+- Example: repeated antibiotic courses in three adults
+  [@Dethlefsen2011]; tree-aware ordination separated disturbed from
+  undisturbed samples in some subjects [@Fukuyama2017]
+
+::: {.notes}
+
+**What to say.** The intuition is that replacing one taxon by a close relative is a smaller change than replacing it by a distant one, and the ordination should reflect that. Adaptive gPCA is available in the R package adaptiveGPCA.
+
+**Teaching cues (~2 min).** Ask students why related taxa should not be treated as independent features. Next: DPCoA in mia.
+
+**Idea of the slide.** Taxa are not independent features: related taxa often behave alike, so we should use their relatedness. **DPCoA** (double principal coordinate analysis) uses phylogenetic distances between taxa in the ordination (Pavoine et al. 2004, Purdom 2011). **Adaptive generalised PCA** tunes how strongly the tree is used, from ignoring it (ordinary PCA) to relying on it fully (DPCoA) (Fukuyama 2019). The example is repeated antibiotic courses in three adults (Dethlefsen and Relman 2011): tree-aware ordination separated disturbed from undisturbed samples in some subjects (Fukuyama et al. 2017).
+
+:::
+
+## DPCoA in mia
+
+```{r}
+#| label: dpcoa-in-mia
+data("GlobalPatterns", package = "mia")
+tse <- agglomerateByRank(GlobalPatterns, rank = "Genus", update.tree = TRUE)
+tse <- tse[rowSums(assay(tse, "counts")) > 0, ]
+
+# Uses the phylogenetic tree stored in rowTree(tse)
+tse <- addDPCoA(tse, name = "DPCoA")
+
+scater::plotReducedDim(tse, "DPCoA", colour_by = "SampleType")
+```
+
+::: {.notes}
+
+**What to say.** The tree is required: without a rowTree the method cannot run. **Taxa with zero total counts must be removed.**
+
+**Teaching cues (~3 min).** Demo if time permits. Likely question: does it work without a tree? No. Next: summary.
+
+**Idea of the slide.** DPCoA in mia, using the GlobalPatterns example. The code loads GlobalPatterns, agglomerates to genus with `update.tree = TRUE` so that the tree is pruned to match, and removes taxa whose total count is zero (`rowSums(...) > 0`), because DPCoA weights taxa by their abundance. `addDPCoA(tse, name = "DPCoA")` computes the ordination using the tree stored in `rowTree(tse)` and saves it in reducedDims. `scater::plotReducedDim()` draws the samples coloured by SampleType.
+
+**Output.** The slide shows only the code (chunks are not evaluated). If run, it gives a 2D ordination of the samples, with samples of similar type close to each other.
+
+:::
+
+## Summary
+
+- **Global tests** (Mantel, RV, co-inertia): are two tables associated?
+- **Sparse CCA**: which features drive the association?
+- **Compromise methods** (STATIS, MFA, MCIA): more than two tables
+- **Tree-aware ordination** (DPCoA, adaptive gPCA): use prior knowledge
+
+::: {.notes}
+
+**What to say.** Each method answers one question; use them as a toolbox. They are classical first steps, and they feed into the more elaborate latent factor models.
+
+**Teaching cues (~2 min).** Next steps are the multi-omics and Joint-RPCA slides linked below the summary; open them if time permits. Then ask for questions.
+
+**Idea of the slide.** A recap of the four questions answered. **Global tests** (Mantel, RV, co-inertia): are two tables associated? **Sparse CCA**: which features drive the association? **Compromise methods** (STATIS, MFA, MCIA): how to combine more than two tables? **Tree-aware ordination** (DPCoA, adaptive gPCA): how to use prior knowledge?
+
+:::
+
+➡️ [Multi-omics slides](multi-omics.html){target="_blank"}
+· [Joint-RPCA slides](joint-rpca.html){target="_blank"}
+
+## References {.smaller .scrollable}
+
+::: {#refs}
+:::
+
+::: {.notes}
+
+**What to say.** Nothing to present. Point to Holmes and Huber (2019), chapter 9, as the main source for further reading.
+
+**Idea of the slide.** The reference list for all citations in the deck. The list can be scrolled.
+
+:::

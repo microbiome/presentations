@@ -1,0 +1,251 @@
+---
+title: miaSim
+title-slide-attributes:
+  data-notes: "Title slide (~1 min). This short module introduces miaSim, the Bioconductor package for simulating microbial community dynamics. Plan about 10 minutes: overview 1.5 min, model list 1 min, equation 2 min, deterministic part 2 min, stochastic part 2 min, uses 1.5 min, resources 1 min. Learning goals: know what the package is for, know which ecological models it offers, and understand the stochastic logistic model as the simplest example. Prerequisite: none beyond the idea of a differential equation (the maths is only described in words). Next: the package overview."
+---
+
+
+## Microbiome data simulation with **miaSim**
+
+- R/Bioconductor package for simulating microbial community dynamics
+- Common ecological models
+- [miaSimShiny](https://gaoyu.shinyapps.io/shiny_rep/): Graphical user interface
+
+::: {.notes}
+
+**What to say.** **Why simulate?** To test analysis methods on data where the truth is known (for example, does a diversity or differential abundance method find the effect that we put in?), and to explore ecological ideas such as what noise or interactions do to a community. The output of the package is in the usual TreeSummarizedExperiment format, so simulated data can be analysed with the same tools as real data.
+
+**Teaching cues (~1.5 min).** Open the miaSimShiny link in a browser so students can try the models without writing code. The app is hosted externally and may be slow to start, so open it before the lesson. Next: which models are implemented.
+
+**Idea of the slide.** It introduces the package. miaSim is an R/Bioconductor package that simulates how microbial communities change over time. It implements common ecological models used in microbiome research, and it has a graphical interface, miaSimShiny (hosted online, linked on the slide).
+
+:::
+
+## Implemented models
+
+- Self-organised instability (SOI)
+- Hubbell’s neutral model
+- Generalized Lotka–Volterra (gLV)
+- Ricker model (discrete gLV)
+- Stochastic logistic model
+- Consumer–resource model
+
+::: {.notes}
+
+**What to say.** Read the list without explaining each model. In one phrase each, if asked: Hubbell's neutral model assumes all species are ecologically equivalent and drift decides; gLV describes growth and pairwise interactions between species; Ricker is its discrete-time version; the consumer-resource model lets species compete for explicit resources. **Today we look at only one, the stochastic logistic model, because it is the simplest;** the others are described in the package vignette.
+
+**Teaching cues (~1 min).** Likely question: which model should I use? Answer: it depends on the ecological question; the vignette describes each model. Next: the equation of the model we will use.
+
+**Idea of the slide.** The list of the models the package provides: self-organised instability (SOI), Hubbell's neutral model, generalised Lotka-Volterra (gLV), the Ricker model (the discrete-time version of gLV), the stochastic logistic model and the consumer-resource model.
+
+:::
+
+## Stochastic logistic model
+
+$$
+\frac{dN}{dt} = r N \left(1 - \frac{N}{K}\right) + \sigma N \, \eta(t)
+$$
+
+- $N$: population size  
+- $r$: intrinsic growth rate  
+- $K$: carrying capacity  
+- $\sigma$: noise strength  
+- $\eta(t)$: random fluctuation (white noise)
+
+::: {.notes}
+
+**What to say.** Say it in words: **growth is fast when the population is small and slows down as it approaches the carrying capacity K** (the factor 1 - N/K goes to zero), and on top of that comes a random term whose size is proportional to the population. The carrying capacity is the population size the environment can sustain. Do not derive anything.
+
+**Teaching cues (~2 min).** We build the model in two steps: first without noise, then with noise. Next: the deterministic part.
+
+**Idea of the slide.** The equation of the stochastic logistic model and a legend of its symbols. The change of the population size N per unit time (dN/dt) equals a growth term, r N (1 - N/K), plus a noise term, sigma N eta(t). The symbols are N, the population size; r, the intrinsic growth rate; K, the carrying capacity; sigma, the noise strength; and eta(t), the random fluctuation (white noise).
+
+:::
+
+## Logistic growth (deterministic) {.smaller}
+
+::: rows
+::: {.row height="50%"}
+$$
+\frac{dN}{dt} = rN\!\left(1 - \frac{N}{K}\right)
+$$
+
+- $N$: population size
+- $r$: intrinsic growth rate
+- $K$: carrying capacity
+
+:::
+
+::: {.row height="50%"}
+
+```{r}
+#| label: logistic_model
+#| fig-width: 6
+#| fig-height: 2.6
+#| fig-alt: "Line chart of deterministic logistic growth: population size rises in an S-shaped curve from 10 and levels off at the carrying capacity of 100 around time 15."
+
+library(ggplot2)
+
+# Deterministic logistic growth
+r <- 0.5
+K <- 100
+t <- 0:50
+N <- K / (1 + ((K - 10)/10) * exp(-r * t))  # analytical solution
+df <- data.frame(Time = t, Abundance = N)
+
+ggplot(df, aes(x = Time, y = Abundance)) +
+    geom_line(size = 1.2, color = "steelblue") +
+    labs(x = "Time", y = "Population size") +
+    theme_minimal()
+```
+
+:::
+:::
+
+::: {.notes}
+
+**What to say.** The logistic curve is simple, interpretable and widely known. **r is the speed of growth when rare, K is the long-term typical size.** A higher r gives a faster approach to K.
+
+**Teaching cues (~2 min).** Point at the plot. Ask students what would change with a larger r (faster approach to K) or a larger K (a higher plateau). Next: add the noise term.
+
+**Idea of the slide.** The model without noise. The equation and symbols are on top; below is a line plot of population size (y axis) against time (x axis, 0 to 50) for r = 0.5, K = 100 and a start of N = 10. The curve is the classic S shape: it starts at 10, rises ever faster, then slows and levels off at the carrying capacity of 100 at around time 15. The code (not shown) uses the analytical solution of the logistic equation, so no simulation is involved.
+
+:::
+
+
+## Add randomness → Stochastic logistic model {.smaller}
+
+::: rows
+::: {.row height="50%"}
+$$
+\frac{dN}{dt} = rN\!\left(1 - \frac{N}{K}\right) + \sigma N\,\eta(t)
+$$
+
+- $\sigma$: noise strength
+- $\eta(t)$: random fluctuation (white noise)
+
+:::
+
+::: {.row height="50%"}
+
+```{r}
+#| label: stochastic_logistic_model
+#| fig-width: 6
+#| fig-height: 2.2
+#| fig-alt: "Line chart of simulated stochastic logistic growth: population size rises from 10 and then fluctuates irregularly at around 100 to 130."
+
+library(ggplot2)
+
+set.seed(123)
+
+# Parameters
+r <- 0.5
+K <- 100
+sigma <- 0.2
+t_max <- 50
+x <- numeric(t_max)
+x[1] <- 10
+
+# Simulate stochastic logistic growth
+for(t in 2:t_max){
+    eta <- runif(1, 0, 1)  # random multiplier
+    x[t] <- x[t-1] + r*x[t-1]*(1 - x[t-1]/K) + sigma*x[t-1]*eta
+    x[t] <- max(x[t], 0)
+}
+
+df <- data.frame(Time = 1:t_max, Abundance = x)
+
+ggplot(df, aes(x = Time, y = Abundance)) +
+    geom_line(size = 1.2, color = "darkorange") +
+    labs(x = "Time", y = "Population size") +
+    theme_minimal()
+```
+
+:::
+:::
+
+::: {.notes}
+
+**What to say.** Just one extra component: **multiplicative noise**, which captures environmental or host variability or demographic stochasticity. The population fluctuates around K rather than following a perfect curve. Larger sigma means larger variance around K, with occasional dips and spikes.
+
+**Heads-up for the teacher.** In the code eta is uniform between 0 and 1, so it is never negative and has a mean of 0.5; the noise therefore pushes the population above K (it settles at roughly 1.2 K rather than at K), unlike the zero-mean white noise in the equation. Describe the code as an illustration of the idea, not an exact numerical solution of the equation. Also, the `rows`/`row` layout attributes on this slide are spelt `heigth`, so the 50 % heights are not applied; this does not matter for teaching.
+
+**Teaching cues (~2 min).** Ask what a run with another seed would give (a different path with the same general behaviour). Next: what the model is good for.
+
+**Idea of the slide.** The same model with the noise term added. The plot shows one simulated trajectory (orange line): population size against time, starting at 10 and rising to about 100, then fluctuating irregularly instead of settling on a flat line (the alt text says between about 100 and 130). The code starts from x = 10 and loops over time steps: at each step it adds the deterministic growth r x (1 - x/K) plus sigma x eta, with eta drawn with `runif(1, 0, 1)` as a simple random multiplier, and never lets the value fall below 0. The seed is fixed (`set.seed(123)`), so the figure looks the same every time you present it. Parameters: r = 0.5, K = 100, sigma = 0.2.
+
+:::
+
+## Stochastic logistic model
+
+- Single-species microbial dynamics under resource limits
+- Effects of random perturbations (e.g., host variability)
+- Benchmark for statistical methods before multi-species models
+
+::: {.notes}
+
+**What to say.** The model is simple: **there are no interactions between microbes.** Each species can be simulated separately with its own parameters, independently. That makes it a good baseline: if a method already fails here, it will not do better on a complex community.
+
+**Teaching cues (~1.5 min).** Likely question: how do I get interactions? Answer: use the multi-species models in the list, for example gLV, where an interaction matrix defines how species affect each other. Next: where to learn more.
+
+**Idea of the slide.** Three uses of the stochastic logistic model: single-species microbial dynamics under resource limits, the effects of random perturbations (for example host variability), and a benchmark for statistical methods before moving to multi-species models.
+
+:::
+
+## Learn more
+
+::: {.columns}
+
+::: {.column width="50%"}
+```{r}
+#| label: qrcode-vignette
+#| fig-alt: "QR code linking to the miaSim package vignette."
+#| fig-align: center
+#| echo: false
+
+library(qrcode)
+qr_code("https://microbiome.github.io/miaSim/articles/miaSim.html") |> plot()
+```
+
+[miaSim package vignette](https://microbiome.github.io/miaSim/articles/miaSim.html) (tutorials, examples, and model descriptions)
+
+:::
+
+::: {.column width="50%"}
+
+```{r}
+#| label: qrcode-article
+#| fig-alt: "QR code linking to the miaSim publication in Methods in Ecology and Evolution."
+#| fig-align: center
+#| echo: false
+
+library(qrcode)
+qr_code("https://besjournals.onlinelibrary.wiley.com/doi/10.1111/2041-210X.14129") |> plot()
+```
+
+[@gao2023] (publication)
+
+:::
+
+:::
+
+::: {.notes}
+
+**What to say.** The vignette is the place to start for self-study; it contains runnable examples for all models. The paper explains the design and the models in detail and should be cited by users.
+
+**Teaching cues (~1 min).** Give students a moment to scan the codes; the links are also clickable if you present from the browser. Next: references.
+
+**Idea of the slide.** Two QR codes with links. On the left is the miaSim package vignette (tutorials, examples and model descriptions); on the right is the publication describing miaSim (Gao et al. 2023, Methods in Ecology and Evolution).
+
+:::
+
+## References
+
+::: notes
+
+**What to say.** No talking needed. Ask for questions, and remind students that the vignette contains runnable examples for all models.
+
+**Idea of the slide.** The reference list (Gao et al. 2023, the miaSim paper).
+
+:::
+

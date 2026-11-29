@@ -1,0 +1,153 @@
+---
+title: Agglomeration
+subtitle: Combining features into higher-level taxa
+title-slide-attributes:
+  data-notes: "Title slide (~1 min). This module covers agglomeration: combining features (for example ASVs or species) into higher-level taxa such as genera or phyla. Plan about 10 minutes of lecture and demonstration (why 2 min, toy example 2 min, two demos 5 min), followed by 20-30 minutes of hands-on exercises. Learning goal: students can explain why and how to agglomerate and can run agglomerateByRank() and agglomerateByRanks() in mia. Prerequisites: they know what a TreeSummarizedExperiment is (assays, rowData, colData). Next: why agglomerate?"
+execute:
+  echo: false
+  warning: false
+  message: false
+---
+
+## Why agglomerate?
+
+-   Focus on biologically meaningful units
+-   Reduce sparsity and noise
+-   Improve interpretability of downstream analyses
+
+::: notes
+
+**What to say.**
+- Focusing on higher-level taxa (for example genera instead of thousands of ASVs) highlights biologically relevant patterns; a table with thousands of features is hard to interpret.
+- 16S sequencing often does not resolve taxa reliably below genus level, so species or ASV-level differences may be technical rather than biological.
+- Agglomeration reduces noise from sequencing artefacts and rare features, and reduces **sparsity** (the large share of zeros in microbiome tables), because a genus is detected in more samples than any one of its ASVs.
+- It makes diversity measures, ordination and association studies easier to interpret.
+- **Pitfall:** some resolution is lost when features are collapsed, so balance simplicity against detail, and report the rank you used.
+
+**Teaching cues (~2 min).** Ask the audience first: why would you not analyse every ASV separately? Collect answers, then show the three bullets. Likely question: which rank should I choose? Answer: it depends on the question and on how well the data resolve taxa; there is no single correct rank, so state the choice and justify it. Next: a toy example showing what agglomeration does.
+
+**Idea of the slide.** It gives the three motivations for agglomeration, which means summing the abundances of all features that share the same label at a chosen taxonomic rank (for example all ASVs of one genus). The bullets are: focus on biologically meaningful units, reduce sparsity and noise, and improve interpretability of downstream analyses.
+
+:::
+
+## Summing up the taxonomy
+
+```{r}
+#| label: agglomeration
+#| fig-width: 8
+#| fig-height: 4.5
+#| fig-alt: "Alluvial diagram: species 1 to 3 flow into Genus A (total 12) and species 4 and 5 flow into Genus B (total 10)."
+
+library(ggplot2)
+library(ggalluvial)
+
+df <- data.frame(
+    Species = c("Species 1", "Species 2", "Species 3", "Species 4", "Species 5"),
+    Genus   = c("Genus A", "Genus A", "Genus A", "Genus B", "Genus B"),
+    Count   = c(3, 5, 4, 4, 6)
+)
+
+ggplot(df, aes(axis1 = Species, axis2 = Genus, y = Count)) +
+    geom_alluvium(aes(fill = Genus), alpha = 0.6, color = "grey40") +
+    geom_stratum(width = 1/3, fill = "grey95", color = "grey30") +
+    geom_text(
+        stat = "stratum",
+        aes(label = paste0(after_stat(stratum), "\n(", after_stat(count), ")")),
+        size = 5) +
+    scale_x_discrete(limits = c("Species", "Genus"), expand = c(0.1, 0.1)) +
+    scale_fill_manual(values = c("#1a81a9", "#87b13f")) +
+    theme_void(base_size = 16) +
+    theme(legend.position = "none")
+```
+
+::: notes
+
+**What to say.** **Agglomeration is a sum of abundances within groups defined by the taxonomy, nothing more.** The same sum is done for every sample (every column of the assay). In the toy example the total (22) is unchanged, only the number of rows goes down. Mention that the grouping label comes from rowData (the taxonomy table).
+
+**Teaching cues (~2 min).** Walk through the figure from left to right and ask students to compute the genus totals before you reveal them. Likely question: what if a species has no genus label? Check ?agglomerateByRank for how missing annotations are handled rather than guessing. Next: the real data, as a live demonstration.
+
+**Idea of the slide.** A toy alluvial (flow) diagram of what agglomeration computes. The left column lists five species with their counts in one sample: Species 1 = 3, Species 2 = 5, Species 3 = 4, Species 4 = 4, Species 5 = 6. The right column shows the genera. The coloured bands connect each species to its genus: Species 1 to 3 flow into Genus A, Species 4 and 5 into Genus B. The width of a band is proportional to the count. The boxes show the totals in brackets, so the genus counts are 3 + 5 + 4 = 12 for Genus A and 4 + 6 = 10 for Genus B.
+
+:::
+
+## Demonstration {.center}
+
+::: notes
+
+**What to say.** Switch to RStudio (or your Quarto document) with mia loaded. Remind students to follow along on their own laptops, and to ask when something does not run. The two demos together take about 5 min.
+
+**Idea of the slide.** A divider that announces the live demonstration, with two short examples on the following slides.
+
+**Teaching cues.** If the network or packages are a problem, show the pre-rendered output on the next slides instead of running the code. Next: agglomerating to one rank.
+
+:::
+
+
+## Agglomerate to one rank {auto-animate="true"}
+
+```{r}
+#| label: agglomerate_rank
+#| echo: true
+library(mia)
+data("GlobalPatterns", package = "mia")
+tse <- GlobalPatterns
+
+tse_phylum <- agglomerateByRank(tse, rank = "Phylum")
+c(features = nrow(tse), phyla = nrow(tse_phylum))
+```
+
+::: notes
+
+**What to say.** **Assays are summed per group and rowData is trimmed to the ranks at and above phylum** (the lower ranks no longer make sense for a phylum). Samples (columns) are unchanged.
+
+**Teaching cues (~3 min).** Run the chunk live. Ask students what happened to the assay values (summed) and to rowData. Likely question: what happens to features without a phylum annotation? Look this up in ?agglomerateByRank rather than guessing. Also point out that the rank name is case-sensitive and must match a column of rowData (here Phylum with a capital P; other data sets use lower case). Next: all ranks at once.
+
+**Idea of the slide.** The first demo: agglomerate a real data set to a single rank. Code, line by line: `library(mia)` loads the package; `data("GlobalPatterns", package = "mia")` makes the GlobalPatterns example data available and `tse <- GlobalPatterns` stores it as a TreeSummarizedExperiment; `agglomerateByRank(tse, rank = "Phylum")` sums the counts of all features that share a phylum; the last line prints a named vector with the number of rows before (features) and after (phyla).
+
+**Expected output.** `features 19216` and `phyla 66`, as shown on the slide: 19,216 features collapse to 66 phyla.
+
+:::
+
+## Agglomerate to all ranks {auto-animate="true"}
+
+```{r}
+#| label: agglomerate_all_ranks
+#| echo: true
+tse <- agglomerateByRanks(tse)
+sapply(altExps(tse), nrow)
+```
+
+::: notes
+
+**What to say.** The alternative experiments are stored inside the same object, so everything stays together and the samples are shared, while the rows differ. Extract one level with `altExp(tse, "Genus")`. This is convenient when you want to compare ranks or move between them in an analysis.
+
+**Teaching cues (~2 min).** Run the chunk live, then show altExp(tse, "Genus"). Likely question: why use altExps instead of separate objects? Because the sample metadata is kept consistent in one object. Next: exercises.
+
+**Idea of the slide.** The second demo: agglomerate to every taxonomic rank in one call. `agglomerateByRanks(tse)` returns the object with one alternative experiment (altExp) for each rank found in the taxonomy. `sapply(altExps(tse), nrow)` then prints the number of features in each altExp.
+
+**Expected output.** A named vector, Kingdom 2, Phylum 66, Class 139, Order 204, Family 341, Genus 996 and Species 944. The number grows from a handful of kingdoms to about a thousand genera. Species is slightly lower than Genus here, presumably because not every feature is annotated down to species; do not over-interpret this.
+
+:::
+
+## Exercises
+
+::: callout-tip
+## OMA online book, Chapter 10: Agglomeration
+
+[microbiome.github.io/OMA › Agglomeration](https://microbiome.github.io/OMA/docs/devel/pages/agglomeration.html)
+
+Exercises **1.2, 1.3, 1.4, 1.5, 1.6**
+:::
+
+Try it on real data: [GuptaA_2019 example data](gupta2019.html)
+
+::: notes
+
+**What to say.** Students work in pairs or alone on the exercises, allow roughly 20 to 30 minutes, and walk around to help. Typical problems: wrong rank name (case or spelling), forgetting to assign the result to an object, and mixing up the original object with the agglomerated one. Fast finishers can repeat the same workflow on GuptaA_2019, which has species-level features and a tree.
+
+**Idea of the slide.** The hands-on part. The tip box points to Chapter 10 (Agglomeration) of the OMA online book and lists exercises 1.2, 1.3, 1.4, 1.5 and 1.6. Below, a link offers the GuptaA_2019 data set (colorectal cancer gut metagenomes) for fast finishers.
+
+**Teaching cues.** Check beforehand that the links open. Close the session by asking which rank each student chose and why, which reinforces that the choice must be justified. Next module: transformation.
+
+:::
+

@@ -1,0 +1,33 @@
+# Every slide deck inherits everything below, so decks only contain content.
+# To change how all slides look, edit theme/ (tokens.css = colours, mia.scss = layout and components).
+project:
+  type: default
+  output-dir: _site
+  render:
+    - index.qmd
+    - slides/*.qmd
+
+bibliography: references.bib
+
+filters:
+  - theme/section.lua
+
+format:
+  revealjs:
+    theme: [default, theme/mia.scss]
+    css: theme/tokens.css
+    revealjs-plugins:
+        include-in-header: theme/theme-toggle.html
+    embed-resources: true
+    logo: assets/mia_logo.png
+    footer: <https://microbiome.github.io/>
+    slide-number: true
+    preview-links: auto
+    transition: fade
+    transition-speed: fast
+    date-format: long
+    code-overflow: wrap
+
+knitr:
+  opts_chunk:
+    dev: ragg_png

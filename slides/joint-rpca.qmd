@@ -1,0 +1,841 @@
+---
+title: Joint-RPCA
+subtitle: Domain-aware multi-omics integration for systems microbiology
+execute:
+  echo: true
+  warning: false
+  message: false
+format:
+  revealjs:
+    smaller: true
+title-slide-attributes:
+  data-notes: "Title slide, ~1 min. Idea: a journal-club style overview of the Joint-RPCA paper (Cordazzo Vargas et al., 2026, Molecular Systems Biology): the method, the benchmarks, the applications, and how to run it in R with mia. What to say: Joint-RPCA is an unsupervised way to get one shared ordination of samples and ranked features from several omics layers measured on the same samples, designed for sparse compositional data. Total about 35-40 min including the short live example. Plan: motivation (5 min), method (12 min), benchmarks (10 min), applications (6 min), practice and limitations (8 min). Prerequisites: know what beta diversity and PCA are, what a CLR transformation does, and what multi-omics data are. Figures on the slides come from the article (CC BY 4.0). Transition: the paper itself."
+---
+
+## The paper
+
+**Joint-RPCA: domain-aware multi-omics integration for systems microbiology**
+[@CordazzoVargas2026]
+
+*Molecular Systems Biology* (2026)
+[doi:10.1038/s44320-026-00236-3](https://doi.org/10.1038/s44320-026-00236-3)
+
+. . .
+
+-   Unsupervised, **joint dimensionality reduction** of multiple omics
+    measured on the same samples
+-   Built on **OptSpace** matrix completion, extending RPCA
+    [@Martino2019]
+-   Available in Python (*gemelli*, QIIME 2) and R (*mia*, Bioconductor)
+
+<!--
+Overview of Cordazzo Vargas et al. (2026) Mol Syst Biol,
+doi:10.1038/s44320-026-00236-3. Figures are cropped from the article
+(CC BY 4.0).
+-->
+
+::: notes
+
+**What to say.**
+- **Joint-RPCA gives one shared low-dimensional view of the samples across any number of omics layers**, plus rankings of the features in each layer.
+- "Unsupervised" means it does not use the phenotype to build the axes; the phenotype is only used afterwards to colour or test the result.
+- RPCA is the robust Aitchison PCA for sparse compositional data, and Joint-RPCA is its multi-omics generalization.
+
+**Idea of the slide.** This slide introduces the paper the whole talk is based on: Cordazzo Vargas et al. (2026), "Joint-RPCA: domain-aware multi-omics integration for systems microbiology", Molecular Systems Biology (from the Shenhav lab), with its DOI. The three bullets (they appear on a click) say what the method is: an unsupervised, joint dimensionality reduction of several omics measured on the same samples; built on OptSpace matrix completion as an extension of RPCA (Martino et al. 2019); and available in Python (gemelli, also as a QIIME 2 plugin) and in R (mia, Bioconductor).
+
+**Teaching cues.** About 1.5 min. Ask: "Who has ever had two kinds of omics data from the same samples?" and what they did with them. Transition: why do we need this at all?
+
+:::
+
+# Motivation
+
+::: notes
+
+**What to say.** Nothing beyond naming the section: why integrate omics layers, and why it is difficult.
+
+**Idea of the slide.** Section divider: Motivation.
+
+**Teaching cues.** About 15 s. Transition: start with why integrating omics layers is interesting.
+
+:::
+
+## Why multi-omics integration?
+
+Microbial ecosystems act through several interdependent layers:
+
+-   taxonomic composition (metagenomics, 16S/18S)
+-   gene expression (metatranscriptomics)
+-   metabolite production and use (metabolomics)
+-   proteins (proteomics)
+
+Features in different layers are **not independent**: e.g. GABA is
+produced by *Bacteroides* species.
+
+::: notes
+
+**What to say.**
+- **Each layer answers a different question: who is there, what are they doing, what do they make.** A full picture of the ecosystem needs several of them.
+- **Features across layers are linked, so analyzing each layer separately throws away information.**
+- Define the vocabulary quickly if the audience is mixed: metatranscriptomics = which genes are being expressed, proteomics = which proteins are present, metabolomics = which small molecules are present.
+
+**Idea of the slide.** Motivates multi-omics. A microbial ecosystem acts through several interdependent layers: taxonomic composition (metagenomics, 16S/18S), gene expression (metatranscriptomics), metabolite production and use (metabolomics) and proteins (proteomics). The slide's point is that features in different layers are not independent. Its example is GABA, a metabolite that is produced by Bacteroides species, so a metabolite feature and a taxon feature are directly linked.
+
+**Teaching cues.** About 2 min. Ask students to give another taxon-metabolite pair they know (for example butyrate producers and butyrate). Transition: if it is so useful, why is it hard?
+
+:::
+
+## Why is it hard?
+
+| Challenge            | What it means                                          |
+|----------------------|--------------------------------------------------------|
+| **Compositionality** | sequencing gives relative, not absolute, abundances    |
+| **Sparsity**         | many zeros and missing values                          |
+| **Scale differences**| each technology has its own units and magnitudes       |
+| **High dimension**   | many more features than samples ($n \ll p$)            |
+
+. . .
+
+Common workarounds have limits:
+
+-   **Separate PCoA per omic** ignores the links between layers
+-   **Supervised models** assume relationships that are often unknown
+-   **General-purpose multi-omics tools** (MOFA+, iCluster, intNMF,
+    sPLS) were not designed for sparse compositional data
+
+::: notes
+
+**What to say.**
+- **Compositionality:** sequencing gives relative, not absolute, abundances, so a rise in one taxon makes the others look lower.
+- **Sparsity:** many zeros and missing values, as many features are not detected in many samples.
+- **Scale differences:** every technology has its own units and magnitudes (read counts, intensities, ...).
+- **High dimension:** many more features than samples (n much smaller than p), so models overfit easily.
+- After the click, the workarounds: a **separate PCoA per omic** ignores the links between layers; **supervised models** assume relationships that are often unknown; **general-purpose multi-omics tools** (MOFA+, iCluster, intNMF, sPLS) were not designed for sparse compositional data.
+
+**Idea of the slide.** A table of four technical challenges of multi-omics data, then, after a click, three common workarounds and their limits.
+
+**Teaching cues.** About 3 min. Likely question: "So is MOFA+ bad?" No: the slide only says it was not designed for this data type, and the benchmarks later compare the methods fairly (and the limits slide notes it may do better when its assumptions hold). Transition: the method.
+
+:::
+
+# The method
+
+::: notes
+
+**What to say.** The next slides explain what Joint-RPCA takes in, what it gives out, and the two computational steps.
+
+**Idea of the slide.** Section divider: The method.
+
+**Teaching cues.** About 15 s. Transition: first the idea in a nutshell.
+
+:::
+
+## Joint-RPCA in a nutshell
+
+**Input**: $K$ data matrices (any number of omics) on a shared set of
+samples
+
+**Output**:
+
+1.  a **joint sample space** $U$ shared by all omics (sample loadings)
+2.  **feature loadings** $V_k$ for each omic, which can be ranked
+3.  a **denoised feature–feature covariance** matrix, within and across
+    omics
+
+. . .
+
+One framework for both **beta diversity** (ordination) and
+**cross-modal feature associations**.
+
+::: notes
+
+**What to say.**
+- **One shared ordination of samples for all omics, one ranked feature list per omic, and a cross-omic covariance that can be used as a network.**
+- The samples must be the same in all layers (matched), but the features are different in each layer and the layers can have very different sizes.
+- Analogy for the audience: a PCA where the sample coordinates are forced to be common to all tables.
+
+**Idea of the slide.** The method as an input-output description. Input: K data matrices (any number of omics) on a shared set of samples. Output: (1) a joint sample space U shared by all omics (the sample loadings, i.e. coordinates of every sample); (2) feature loadings V_k for each omic, which can be ranked to see which features drive each axis; (3) a denoised feature-feature covariance matrix, within and across omics. After a click the slide adds the summary that one framework gives both a beta diversity style ordination and cross-modal feature associations.
+
+**Teaching cues.** About 2 min. Transition: the workflow figure shows this graphically.
+
+:::
+
+## Workflow
+
+![](figures/jointrpca/fig1-top.png){fig-align="center"}
+
+::: {style="font-size: 0.7em"}
+\(A\) $K$ omics on the same subjects → (B) per-omic transformation
+→ (C) joint factorization into shared $U$ and omic-specific $V_1 \dots V_K$
+:::
+
+::: notes
+
+**What to say.**
+- **Transform each omic separately, then factorize all of them together with a common sample matrix U.**
+- The sharing is only on the sample side; every omic keeps its own feature loadings.
+- Keep it high level; the next slides explain the transformation and the factorization.
+
+**Idea of the slide.** Figure 1 (top) of the paper, read left to right. Panel A: K omics tables (stacked sheets in different colours) measured on the same subjects, with shared subjects as rows and features as columns. Panel B: each omic is transformed on its own (the arrow labelled "Data transform."), giving matrices with the same subject rows and different features. Panel C: the joint factorization (arrow labelled Joint-RPCA) produces one shared matrix U for the subjects and omic-specific loading matrices V_1 to V_K for the features. The caption below the figure repeats this.
+
+**Teaching cues.** About 1.5 min. Transition: and what comes out?
+
+:::
+
+## Outputs
+
+![](figures/jointrpca/fig1-bottom.png){fig-align="center"}
+
+::: {style="font-size: 0.7em"}
+\(D\) joint sample space → (E) cross-modal feature covariances → (F)
+feature network with intra- and inter-omic edges (toy data)
+:::
+
+::: notes
+
+**What to say.**
+- Output D is used like a beta diversity ordination. Output E/F answer "which features of different omics go together", for example a microbe and a metabolite.
+- **All three outputs come from the same model**, so the sample view and the feature view are consistent with each other.
+- The figure uses toy data, so do not read any biology into it.
+
+**Idea of the slide.** Figure 1 (bottom) with the three outputs on toy data. D: the joint sample space, a scatter of PC1 against PC2 where samples of three phenotypes form separate clouds. E: the cross-modal feature covariance as a heatmap, features of all omics on both axes, colours from negative to positive covariance, with block structure showing within- and between-omic associations. F: a feature network with nodes from three omics (colours) and edges within and between omics.
+
+**Teaching cues.** About 1.5 min. Transition: the assumption behind the method.
+
+:::
+
+## Key assumption: shared low-rank structure
+
+$$
+X = \mu + U V^T + E
+$$
+
+-   $\mu$: mean abundances; $UV^T$: low-rank signal; $E$: full-rank noise
+-   **Low-rank**: the structured signal is captured by a few latent
+    factors
+-   A phenotype contrast (e.g. IBD vs. non-IBD) is often **rank-1**, yet
+    it can explain only a *small* fraction of total variance
+-   Joint-RPCA uses the other omics as **context** to recover this shared
+    signal from high-rank noise
+
+::: notes
+
+**What to say.**
+- **The key assumption is shared low-rank structure: the different omics reflect the same few underlying sample patterns.**
+- **A weak signal in one layer can be recovered when other layers carry the same pattern**; that is the benefit of integrating.
+- Keep the math light; this is intuition. Define rank as "number of independent axes".
+- Pitfall: if there is no shared structure (or a continuous gradient dominates), the assumption fails; see the limitations slide.
+
+**Idea of the slide.** The model assumption. Each transformed table X is written as mean abundances mu plus a low-rank signal U V^T plus noise E. Low rank means that the structured part of the data is described by a few latent factors (a few axes). The slide stresses that a phenotype contrast, for example IBD versus non-IBD, is often rank 1 (a single axis separates the groups) but can explain only a small fraction of the total variance, since most of the variance is noise or other biology. Joint-RPCA uses the other omics as context to recover this shared signal from the full-rank noise.
+
+**Teaching cues.** About 3 min. Likely question: "What if there is no shared structure?" Answer: the method will still return axes but they may not mean much; see the limitations slide. Transition: step 1.
+
+:::
+
+## Step 1: robust clr transformation
+
+Each omic table is transformed separately:
+
+$$
+\mathrm{rclr}(x) = \left[\log\frac{x_1}{g_r(x)}, \dots, \log\frac{x_D}{g_r(x)}\right],
+\qquad
+g_r(x) = \Big(\prod_{i \in \Omega_x} x_i\Big)^{1/|\Omega_x|}
+$$
+
+-   $\Omega_x$: features observed (non-zero) in sample $x$
+-   Zeros are treated as **missing**: no pseudocounts, no imputation
+-   Other modality-specific preprocessing is allowed; rclr is the
+    default and is recommended for sparse compositional data
+
+::: notes
+
+**What to say.**
+- **rclr is a CLR where the geometric mean uses only the observed features and zeros are treated as missing**, so there are no pseudocounts and no imputation. This matters because the choice of a pseudocount can change the result when data are sparse.
+- Taking logs of ratios is how compositional data are made suitable for Euclidean methods (the Aitchison geometry).
+- Other modality-specific preprocessing is allowed, but rclr is the default and is recommended for sparse compositional data.
+
+**Idea of the slide.** Step 1 of the method: the robust CLR (rclr) transformation, applied to each omic table separately. For a sample x with D features, each feature is divided by the geometric mean of the observed (non-zero) features in that sample, g_r(x), and the logarithm is taken. Omega_x is the set of features observed in the sample. Zeros are not replaced; they are treated as missing.
+
+**Teaching cues.** About 2.5 min. Likely question: "How is this different from CLR with a pseudocount?" Zeros are not replaced by an arbitrary value; they are left as missing and handled in the next step. Transition: step 2.
+
+:::
+
+## Step 2: joint matrix completion
+
+Minimize the reconstruction error on **observed** entries only:
+
+$$
+\min_{U_{\mathrm{shared}},\,V_k}\;
+\frac{1}{N}\sum_{k=1}^{N}
+\left\| \Lambda\!\left( Y^k - U_{\mathrm{shared}}\, S\, V^{k\,T} \right) \right\|_2^2
+$$
+
+-   $U_{\mathrm{shared}}$: sample loadings, **shared** across omics
+-   $V^k$: feature loadings, **specific** to omic $k$
+-   $S$: diagonal matrix of shared singular values
+-   $\Lambda$: mask for missing entries
+-   Optimized by gradient descent (OptSpace); $U_{\mathrm{shared}}$ is
+    re-orthogonalized by SVD at each iteration
+
+With a single table, Joint-RPCA reduces to RPCA, plus cross-validation.
+
+::: notes
+
+**What to say.**
+- **Missing values are not filled in; they are simply ignored while the factors are fitted**, which is why sparsity is not a problem.
+- The fit is done by gradient descent (OptSpace), and U_shared is re-orthogonalized by SVD at each iteration so the axes stay independent.
+- With a single table, Joint-RPCA reduces to RPCA, plus cross-validation.
+- Do not derive the formula; explain the pieces in words.
+
+**Idea of the slide.** Step 2: the joint matrix completion. The formula minimizes the reconstruction error between each transformed table Y^k and the low-rank reconstruction U_shared S V^kT, averaged over the K tables, but only on the observed entries. The mask Lambda hides the missing entries (the zeros of rclr). U_shared contains the sample loadings and is shared by all omics; V^k contains feature loadings specific to omic k; S is the diagonal matrix of shared singular values (the strengths of the axes).
+
+**Teaching cues.** About 3 min. Ask: "Why must the samples, but not the features, be shared?" (The omics are measured on the same samples; each layer has its own features.) Transition: how do we choose the settings?
+
+:::
+
+## Cross-validation and rank
+
+-   Train on a subset of samples; **project** held-out samples into the
+    learned space
+-   The cross-validation error measures whether the representation
+    generalizes:
+
+$$
+\frac{1}{N}\sum_{k=1}^{N}
+\left\| \Lambda\!\left( Y^k_{\mathrm{test}} - (Y^k_{\mathrm{test}} V^k_{\mathrm{train}})\, W^{T}_{\mathrm{train}} \right) \right\|_2^2
+$$
+
+-   Used as a diagnostic to choose parameters (e.g. number of components)
+-   Optional **rank estimation** from the singular value spectrum
+-   In the paper, 2–3 components were enough: performance plateaued at
+    $r = 3$
+
+::: notes
+
+**What to say.**
+- **The cross-validation error answers whether the axes found in the training samples also describe new samples**, a guard against overfitting.
+- It is a diagnostic for the number of components; lower held-out error is better, and a plateau means more components do not help.
+- The R example at the end prints this cv_error.
+
+**Idea of the slide.** How the method checks itself. The model is trained on a subset of samples; the held-out samples are projected into the learned space and the reconstruction error on held-out data is computed (the formula). If the representation generalizes, this cross-validation error is small. The slide adds that it is used as a diagnostic to choose parameters such as the number of components, that there is an optional rank estimate from the singular value spectrum, and that in the paper 2-3 components were enough: performance plateaued at r = 3.
+
+**Teaching cues.** About 2.5 min. Transition: from samples to features.
+
+:::
+
+## Feature covariance
+
+With $W^k = (S V^{k\,T})^T$, the feature contributions of omic $k$:
+
+$$
+\Sigma_{\mathrm{features}} =
+\begin{bmatrix} W_1 \\ \vdots \\ W_K \end{bmatrix}
+\begin{bmatrix} W_1 \\ \vdots \\ W_K \end{bmatrix}^T
+$$
+
+-   All features × all features, within and across omics
+-   Denoised, because it is derived from the low-rank factors
+-   Can be read as the adjacency matrix of a **multi-omics network**
+
+::: notes
+
+**What to say.**
+- **A large positive entry means two features, possibly from different omics, vary together along the shared axes; a large negative entry means they move in opposite directions.**
+- Because only the shared low-rank part is used, noise is largely removed, unlike a raw correlation matrix.
+- This is the network drawn in panel F of the outputs figure.
+
+**Idea of the slide.** How the feature-feature covariance is constructed. For omic k the feature contributions are W^k = (S V^kT) transposed. The W matrices of all omics are stacked and multiplied by their transpose, so Sigma is a features-by-features matrix over all omics. It is denoised because it comes from the low-rank factors only, and it can be read as the adjacency matrix of a multi-omics network.
+
+**Teaching cues.** About 2 min. Likely question: "Is this causal?" No, it is an association. Transition: how well does it work?
+
+:::
+
+# Benchmarks
+
+::: notes
+
+**What to say.** Next is how the method was tested and compared with others.
+
+**Idea of the slide.** Section divider: Benchmarks.
+
+**Teaching cues.** About 15 s. Transition: first how the benchmark was designed.
+
+:::
+
+## Benchmark design
+
+**Data-driven simulations** (real iHMP data, 5 omics, IBD vs. non-IBD)
+
+-   Sparsity induced in metagenomics by multinomial subsampling:
+    12% → 3% observed density
+-   Ten stratified 75/25 train–test splits
+
+**Compared with**
+
+-   Single-omic: PCoA (Bray–Curtis, Aitchison), RPCA
+-   Multi-omic: MOFA+ [@argelaguet2020], iClusterPlus, intNMF, multiblock sPLS (mixOmics)
+
+**Metrics**: Wilcoxon test per axis, PERMANOVA pseudo-F, Mahalanobis
+distance between centroids, Random Forest classification error
+
+::: notes
+
+**What to say.**
+- **The comparison asks one question: how well does the low-dimensional representation separate the known phenotype, and how stable is it as the data get sparser?**
+- Pseudo-F and Mahalanobis distance measure group separation; Random Forest error measures how well the groups can be predicted from the axes.
+- Held-out samples (train-test splits) make the evaluation honest.
+
+**Idea of the slide.** The design of the paper's main benchmark. Data-driven simulations start from real iHMP data (5 omics, IBD versus non-IBD). Sparsity was increased in the metagenomics layer by multinomial subsampling, from 12% down to 3% observed density, and each setting was evaluated on ten stratified 75/25 train-test splits. Compared methods: single-omic PCoA (Bray-Curtis, Aitchison) and RPCA, and multi-omic MOFA+, iClusterPlus, intNMF and multiblock sPLS (mixOmics). Metrics: Wilcoxon test per axis, PERMANOVA pseudo-F, Mahalanobis distance between group centroids, and Random Forest classification error.
+
+**Teaching cues.** About 2.5 min. Ask why the train-test splits matter (to avoid overly optimistic results). Transition: the first result.
+
+:::
+
+## Phenotype separation (iHMP)
+
+![](figures/jointrpca/fig2-A.png){fig-align="center"}
+
+Only Joint-RPCA and MOFA+ separate IBD from non-IBD along PC1.
+
+::: notes
+
+**What to say.**
+- **Only Joint-RPCA and MOFA+ separate IBD from non-IBD along PC1.**
+- The plots are small, so give the method names and the main message instead of the numbers.
+
+**Idea of the slide.** Panel A of Figure 2. Five scatter plots, one per method (Joint-RPCA, MOFA+, iCluster, intNMF, multiblock sPLS), each with PC1 on the x-axis and PC2 on the y-axis; orange points are IBD and blue points non-IBD, with ellipses around the groups and test statistics printed under each plot. Joint-RPCA shows the orange and blue clouds shifted apart along PC1, and so does MOFA+; in the other three the groups overlap heavily.
+
+**Teaching cues.** About 2 min. Transition: how does this hold up as data get sparser?
+
+:::
+
+## Robustness to sparsity
+
+![](figures/jointrpca/fig2-B.png){fig-align="center"}
+
+::: {style="font-size: 0.8em"}
+Joint-RPCA gives higher separation and lower classification error at
+every simulated density: **up to sixfold** better classification accuracy.
+:::
+
+::: notes
+
+**What to say.**
+- **Joint-RPCA gives higher separation and lower classification error at every simulated density, up to sixfold better classification accuracy** (the paper's claim in this benchmark).
+- Read as: sparsity hurts other methods more.
+- Keep in mind that this is one benchmark setting (the data are iHMP).
+
+**Idea of the slide.** Panel B of Figure 2. Four small panels show the metrics (PERMANOVA pseudo-F, Mahalanobis distance, classification error measures) against microbiome data density in percent, from 12 on the left down to 3 on the right; colours are the methods (Joint-RPCA blue). The Joint-RPCA curve has a much higher pseudo-F (around 10 versus around 2 for the others) and lower classification error at every density, with little change as density drops.
+
+**Teaching cues.** About 2 min. Transition: does it recover the right features?
+
+:::
+
+## Recovering the low-dimensional signal
+
+-   **Feature stability**: the top metabolomic features on the
+    IBD-associated axis overlap **60–70%** (median) across train/test
+    splits for Joint-RPCA, vs. **< 30%** for MOFA+
+-   **Synthetic data** (3 omics, rank-1 signal in 5–60 features):
+    Joint-RPCA separates the groups at every signal strength and ranks
+    the spiked features among its top loadings
+-   **Effect size vs. dimensionality**: performance depends more on
+    effect size than on sample size; it is stable when at least one omic
+    carries a moderate to strong signal, but is sensitive when all omics
+    have weak effects
+-   Results are consistent across repeated runs
+
+::: notes
+
+**What to say.**
+- **Feature stability:** the top metabolomic features on the IBD-associated axis overlap 60-70% (median) across train/test splits for Joint-RPCA, versus under 30% for MOFA+. So the selected features are reproducible.
+- **Synthetic data** (3 omics, a rank-1 signal in 5-60 spiked features): Joint-RPCA separates the groups at every signal strength and ranks the spiked features among its top loadings.
+- **Effect size versus dimensionality:** performance depends more on effect size than on sample size. It is stable when at least one omic has a moderate to strong signal but sensitive when all omics are weak. Results were consistent across repeated runs.
+
+**Idea of the slide.** A text-only slide with three further benchmark results.
+
+**Teaching cues.** About 3 min. Ask: "Why is feature stability as important as sample separation?" (A biomarker list that changes with every split is not useful.) Transition: now cross-modal associations.
+
+:::
+
+## Cross-modal associations: biocrust
+
+![](figures/jointrpca/fig3-AB.png){fig-align="center" height="420"}
+
+::: {style="font-size: 0.7em"}
+Known microbe–metabolite interactions (*M. vaginatus*) are recovered
+about as well as by MMvec, and far better than by correlation-based
+methods, even at < 1% density.
+:::
+
+::: notes
+
+**What to say.**
+- **Known microbe-metabolite interactions are recovered about as well as by MMvec, and far better than by correlation-based methods, even at under 1% density** (as stated on the slide).
+- The known interactions act as ground truth; a method is better if the known pairs are ranked at the top.
+
+**Idea of the slide.** Figure 3 A and B, a benchmark of microbe-metabolite associations on the biocrust (soil crust) data, where some interactions are known (M. vaginatus). Row A: high density data (microbiome 50% dense). Row B: low density data (microbiome under 1% dense). Each row has three plots against the number of top-K hits: true positives, precision and recall. Colours are methods (legend below): Joint-RPCA (blue), MMvec (green), SPIEC-EASI, SparCC and clr-based correlations. Joint-RPCA and MMvec lie together at the top; the correlation-based methods are far lower, particularly in the low-density row.
+
+**Teaching cues.** About 2.5 min. Likely question: "What is MMvec?" A neural-network-based method for predicting microbe-metabolite interactions, pairwise between one microbial and one metabolite table; the next slide compares runtime. Transition: speed.
+
+:::
+
+## Runtime
+
+::: columns
+::: {.column width="30%"}
+![](figures/jointrpca/fig3-CD.png)
+:::
+
+::: {.column width="70%"}
+![](figures/jointrpca/fig3-E.png)
+
+-   **~100× faster** than MMvec
+-   MMvec scales with the number of *reads* and is pairwise only;
+    Joint-RPCA scales with the number of *samples* and handles all omics
+    at once
+-   FINRISK: 7167 individuals
+:::
+:::
+
+::: notes
+
+**What to say.**
+- **Joint-RPCA is about 100 times faster than MMvec.**
+- The reason: MMvec scales with the number of reads and is pairwise only, while Joint-RPCA scales with the number of samples and handles all omics at once.
+- The FINRISK cohort has 7167 individuals, so this is practical for population-size studies.
+- The panels are small; state the numbers from the bullets and explain that the y-axes are logarithmic.
+
+**Idea of the slide.** Figure 3 C-E on the left and in the middle/right, with text on the right. Panels C (FINRISK) and D (data-driven simulations) plot run time in seconds (log scale) against the number of samples (about 50 to 1000); the Joint-RPCA line (blue) lies far below the MMvec line (green). Panel E shows runtime across the IBD cohorts. The bullets state the numbers.
+
+**Teaching cues.** About 2 min. Transition: applications.
+
+:::
+
+# Applications
+
+::: notes
+
+**What to say.** The next slides show three applications from the paper: inflammatory bowel disease, human decomposition and mammalian gut microbiomes.
+
+**Idea of the slide.** Section divider: Applications.
+
+**Teaching cues.** About 15 s. Transition: IBD first.
+
+:::
+
+## IBD: iHMP and replication
+
+-   **iHMP**: 5 omics (metabolomics, proteomics, viromics, metagenomics,
+    metatranscriptomics), 68 subjects
+    -   IBD vs. non-IBD along PC1: PERMANOVA pseudo-F = 17.04, P = 0.0005
+-   **UCSD cohort**: 3 omics, 146 subjects
+    -   pseudo-F = 12.99, P = 0.0005
+-   **Log-ratio** of the top vs. bottom PC1 features separates the groups
+    in *every* omic, in both cohorts (t-test, P < 0.05)
+-   Single-omic RPCA misses the signal in metatranscriptomics and
+    metabolomics; Joint-RPCA finds it by using the other omics as context
+-   Known markers are recovered: urobilin (non-IBD), *Klebsiella*
+    (IBD)
+
+::: notes
+
+**What to say.**
+- **The signal separates IBD from non-IBD in every layer and replicates in an independent cohort**.
+- A log-ratio of the top and bottom features is a simple compositional summary (how much the "IBD-side" features exceed the "non-IBD-side" ones).
+- **Weak layers gain from context**, the central message of the method.
+- Recovering known markers (urobilin, Klebsiella) is a sanity check.
+
+**Idea of the slide.** The IBD application as bullet points. iHMP: 5 omics (metabolomics, proteomics, viromics, metagenomics, metatranscriptomics), 68 subjects; IBD vs non-IBD along PC1 gives PERMANOVA pseudo-F = 17.04, P = 0.0005. UCSD cohort (replication): 3 omics, 146 subjects, pseudo-F = 12.99, P = 0.0005. A log-ratio of the top versus bottom PC1 features separates the groups in every omic and both cohorts (t-test, P < 0.05). Single-omic RPCA misses the signal in metatranscriptomics and metabolomics; Joint-RPCA finds it by using the other omics as context. Known markers are recovered: urobilin for non-IBD and Klebsiella for IBD.
+
+**Teaching cues.** About 3 min. Transition: the figure for replication.
+
+:::
+
+## IBD signatures replicate across cohorts
+
+![](figures/jointrpca/fig4-top.png){fig-align="center"}
+
+::: notes
+
+**What to say.**
+- **The same signature separates the groups in the omics of both cohorts**, i.e. it replicates.
+- The figure is small; read the layout and the key message (orange and blue boxes differ).
+
+**Idea of the slide.** Figure 4 (top). Panel A, iHMP: boxplots of the log-ratio of top versus bottom PC1 features for each omic (virome, metatranscriptomics pathways, metagenomics taxonomy, proteomics, metabolomics), IBD in orange and non-IBD in blue, with P-values. Panel B: the UCSD sample loadings as a PC1-PC2 scatter, IBD and non-IBD coloured. Panel C: the same kind of log-ratio boxplots for the UCSD omics (metabolomics, metaproteomics, metagenomics). The slide has no caption, so say what the panels show.
+
+**Teaching cues.** About 1.5 min. Transition: a third dataset.
+
+:::
+
+## ... and generalize to a third dataset
+
+![](figures/jointrpca/fig4-bottom.png){fig-align="center"}
+
+::: {style="font-size: 0.75em"}
+\(D\) iHMP vs. UCSD metagenomic rankings: ρ = 0.47, P = 6.7 × 10⁻⁷ ·
+(E) the shared signature separates UC patients from 819 American Gut
+controls · (F) *Phocaeicola vulgatus* peptidases are enriched in IBD in
+metaproteomics, proteomics and metatranscriptomics
+:::
+
+::: notes
+
+**What to say.**
+- **The signature generalizes: rankings agree between cohorts, it separates UC from healthy-like controls in a third dataset, and it points to concrete biology** (a gut bacterium's peptidases seen at DNA, RNA and protein level).
+- Spearman rho is a rank correlation; 0.47 is a moderate but highly significant agreement.
+
+**Idea of the slide.** Figure 4 (bottom) and its caption, which explains it: (D) rankings of metagenomic features in iHMP and in UCSD agree (Spearman rho = 0.47, P = 6.7e-7); (E) the shared signature separates ulcerative colitis (UC) patients from 819 American Gut controls; (F) peptidases of Phocaeicola vulgatus are enriched in IBD in metaproteomics, proteomics and metatranscriptomics (curves of feature loadings ranked by rank).
+
+**Teaching cues.** About 2 min. Transition: a very different system.
+
+:::
+
+## Human decomposition
+
+![](figures/jointrpca/fig5-top.png){fig-align="center"}
+
+::: {style="font-size: 0.75em"}
+16S, 18S, metagenomics, metabolomics; 3 facilities, 23 donors.
+(A) PC2 follows accumulated degree days (ADD) · (B) lower error when
+predicting ADD than any single-omic RPCA · (C) finds the fungi
+*Yarrowia* and *Candida* (18S), which single-omic RPCA misses
+:::
+
+::: notes
+
+**What to say.**
+- **Joint-RPCA also works outside of disease: the gradient of decomposition time is captured by a shared axis, and combining omics predicts it better.**
+- Here the "phenotype" is continuous (ADD), not two groups.
+
+**Idea of the slide.** Figure 5 (top), with the caption on the slide: a decomposition study with 16S, 18S, metagenomics and metabolomics from 3 facilities and 23 donors. Panel A: sample loadings on PC1 and PC2 coloured by accumulated degree days (ADD, a temperature-adjusted measure of time since death). Panel B: boxplots of the error when predicting ADD for each single omic (MAGs, 18S, genes, metabolites) and for Joint-RPCA. Panel C: Venn diagrams of the overlap of key features on the ADD axis. The caption says PC2 follows ADD, prediction error is lower than any single-omic RPCA, and it finds the fungi Yarrowia and Candida in 18S that single-omic RPCA misses.
+
+**Teaching cues.** About 2 min. Transition: mammals.
+
+:::
+
+## Mammalian gut microbiomes
+
+![](figures/jointrpca/fig5-bottom.png){fig-align="center"}
+
+::: {style="font-size: 0.75em"}
+25 species, 5 omics. (D) Host taxonomy and diet strategy drive
+variation · (E) GC-MS features alone: AUC 0.65 (RPCA) → **0.88**
+(Joint-RPCA) · (F) a few jointly ranked features already predict well
+:::
+
+::: notes
+
+**What to say.**
+- **Host taxonomy and diet strategy drive the variation in the data.**
+- **Weak omics get stronger when integrated**: the same metabolomics features predict much better when ranked with context from other omics (0.65 to 0.88 AUC).
+- AUC: 0.5 is chance, 1 is perfect.
+
+**Idea of the slide.** Figure 5 (bottom), with the caption: 25 mammalian species, 5 omics. Panel D: sample loadings coloured by host taxonomic order and diet strategy. Panel E: classification curves (precision against recall) for top 5% features; with the GC-MS (metabolomics) features alone the AUC is 0.65 for RPCA and 0.88 for Joint-RPCA. Panel F: classification error against the number of features used; a few jointly ranked features already predict well.
+
+**Teaching cues.** About 2 min. Transition: how do we run it?
+
+:::
+
+# In practice
+
+::: notes
+
+**What to say.** From here on, software and a short live example.
+
+**Idea of the slide.** Section divider: In practice.
+
+**Teaching cues.** About 15 s. Transition: the software.
+
+:::
+
+## Software
+
+-   **Python**: [gemelli](https://github.com/biocore/gemelli) (pip,
+    conda), QIIME 2 plugin, Galaxy
+-   **R / Bioconductor**: [mia](https://bioconductor.org/packages/mia)
+    -   `getRPCA()`, `addRPCA()`: single table
+    -   `getJointRPCA()`, `addJointRPCA()`: multiple tables in a
+        *MultiAssayExperiment*
+-   Analysis code: [Shenhav-Lab/Joint-RPCA-Manuscript](https://github.com/Shenhav-Lab/Joint-RPCA-Manuscript/)
+
+::: notes
+
+**What to say.**
+- **In R the entry point is addJointRPCA() on a MultiAssayExperiment** with one experiment per omic.
+- Make sure students have a current mia release; older ones lack the Joint-RPCA functions.
+
+**Idea of the slide.** The software that implements the method. Python: gemelli (pip, conda), a QIIME 2 plugin and Galaxy. R/Bioconductor: the mia package; getRPCA() and addRPCA() for a single table, and getJointRPCA() and addJointRPCA() for several tables stored in a MultiAssayExperiment (get returns the result, add stores it in the object). The analysis code of the paper is in the Shenhav-Lab/Joint-RPCA-Manuscript repository. The links were checked and work.
+
+**Teaching cues.** About 1.5 min. Transition: a short live example in R.
+
+:::
+
+## Example in R: iHMP subset
+
+```{r}
+#| label: jrpca-run
+library(mia)
+
+# iHMP subset: metagenomics (MGX) + metatranscriptomics (MTX)
+data("ibdmdb", package = "mia")
+mae <- ibdmdb
+
+# MGX is already species-level in the current mia release
+
+# rclr per omic
+mae[["MGX"]] <- transformAssay(mae[["MGX"]], assay.type = "mgx", method = "rclr")
+mae[["MTX"]] <- transformAssay(mae[["MTX"]], assay.type = "mtx", method = "rclr")
+
+# Joint-RPCA
+set.seed(42)
+mae <- addJointRPCA(mae, experiments = c("MGX", "MTX"),
+                    assay.types = c("rclr", "rclr"), ncomponents = 3)
+res <- metadata(mae)$JointRPCA
+```
+
+::: notes
+
+**What to say.**
+- **Per-omic rclr first, then one joint fit**: the same two steps as in the method section.
+- assay.types gives the assay to use in each experiment, in the same order as experiments.
+- The seed makes the result reproducible if any step uses random numbers.
+- Nothing is plotted yet.
+
+**Idea of the slide.** The first step of the live example (code, no printed output). It loads mia and the ibdmdb example data (a MultiAssayExperiment with metagenomics MGX and metatranscriptomics MTX, about 60 samples), applies rclr to each experiment separately with transformAssay() and stores it as the assay "rclr", sets a random seed, and calls addJointRPCA() on both experiments with 3 components. The result is stored in metadata(mae)$JointRPCA and copied to res.
+
+**Teaching cues.** About 3 min, live coding. Run it live if the packages are installed; it takes a moment. Prerequisite: current mia release. Transition: look at the sample space.
+
+:::
+
+## Joint sample space
+
+```{r}
+#| label: jrpca-plot
+#| fig-alt: "Scatter plot of the first two Joint-RPCA sample coordinates, coloured by diagnosis."
+#| output-location: column
+#| fig-width: 5
+#| fig-height: 4.5
+library(ggplot2)
+df <- data.frame(
+  res[, 1:2],
+  diagnosis = colData(mae)[
+    rownames(res), "diagnosis"]
+)
+ggplot(df, aes(PC1, PC2,
+               colour = diagnosis)) +
+  geom_point(size = 3) +
+  theme_minimal()
+```
+
+::: notes
+
+**What to say.**
+- **The result is a sample ordination like a PCoA, but computed from two omics jointly.**
+- It is a small toy subset, so do not expect the clear separation seen in the paper's full data.
+
+**Idea of the slide.** The code (left) builds a data frame of the first two joint components (PC1, PC2) with the diagnosis from colData and plots it with ggplot2; the figure is on the right. It is a scatter of about 60 samples coloured by diagnosis (CD, UC, nonIBD). In the rendered plot the three colours are mixed in the middle with a few outliers at the edges; there is no obvious clean separation.
+
+**Teaching cues.** About 2 min. Ask students whether the diagnosis groups separate (they hardly do here) and why (small subset, only two omics, three groups). Transition: which features drive the axes?
+
+:::
+
+## Feature loadings
+
+```{r}
+#| label: jrpca-loadings
+#| collapse: true
+loadings <- attr(res, "rotation")
+# Features with the strongest PC1 loadings, across both omics
+top <- loadings[order(abs(loadings[, "PC1"]), decreasing = TRUE)[1:6], "PC1"]
+data.frame(PC1 = round(top, 3), row.names = substr(names(top), 1, 60))
+# Held-out reconstruction error
+attr(res, "cv_error")
+```
+
+::: notes
+
+**What to say.**
+- **Large loadings of either sign drive PC1; features with opposite signs vary in opposite directions.** Both omics are ranked together on the same scale.
+- **cv_error is the cross-validation diagnostic from the earlier slide**: lower is better. In the printed table the mean error drops a lot from the first to the second row and then flattens, which suggests more components bring little extra.
+
+**Heads-up for the teacher:** the table has five rows, although only 3 components were requested. Check the help page of getJointRPCA() to see exactly what each row stands for before explaining it in detail.
+
+**Idea of the slide.** Two code chunks with output. First: the feature loadings are stored in the rotation attribute of the result; the code sorts all features of both omics by the absolute PC1 loading, keeps six and prints them (names cut at 60 characters). The printed list shows mainly enzyme/pathway-like features (e.g. superoxide dismutase, glucose-6-phosphate dehydrogenase, assigned to Bacteroides) with negative loadings around -0.1, and Roseburia intestinalis with a positive loading around 0.1. Second: attr(res, "cv_error") prints the held-out reconstruction error as a small table with mean_CV and std_CV per row.
+
+**Teaching cues.** About 2 min. Transition: limitations.
+
+:::
+
+## Things to keep in mind
+
+-   **Shared low-rank structure is assumed.** It can fail when a
+    continuous gradient dominates (e.g. soil pH); the rank estimate
+    warns when the data may not fit
+-   **No adjustment for confounders**, as with other beta-diversity
+    methods: validate separately
+-   **Unequal omics**: the number of features and signal strength per
+    omic affect how much each contributes; feature selection may help
+-   **Time is not modelled**: in longitudinal data, time effects mix
+    with the phenotype
+-   The benchmarks cover **sparse, compositional settings**; other tools
+    (e.g. MOFA+) may do better when their assumptions fit the data
+
+::: notes
+
+**What to say.**
+- **Joint-RPCA is a tool, not a guarantee.** Use it next to simpler analyses, and validate findings.
+- Confounders (age, medication, batch) must be handled outside the method.
+
+**Idea of the slide.** An honest list of limitations. (1) Shared low-rank structure is assumed and can fail when a continuous gradient dominates (e.g. soil pH); the rank estimate warns when the data may not fit. (2) No adjustment for confounders, as with other beta-diversity methods; validate separately. (3) Omics are unequal: the number of features and the signal strength of each omic affect how much it contributes; feature selection may help. (4) Time is not modelled: in longitudinal data time effects mix with the phenotype. (5) The benchmarks cover sparse compositional settings; other tools such as MOFA+ may do better when their assumptions fit.
+
+**Teaching cues.** About 3 min. Likely question: "Should I always use it?" No; compare with simpler analyses. Transition: summary.
+
+:::
+
+## Take-home messages
+
+-   Joint-RPCA gives **one shared ordination** of samples across any
+    number of omics, plus **per-omic feature rankings** and a
+    **cross-omic covariance network**
+-   rclr + matrix completion handle **sparsity and compositionality**
+    without pseudocounts
+-   In benchmarks: better phenotype separation, stable feature
+    selection, **~100× faster** than MMvec
+-   Across IBD, decomposition and mammalian gut data, it **replicates
+    across cohorts** and **strengthens weak omics** by adding context
+-   Available in **gemelli** (Python) and **mia** (R/Bioconductor)
+
+::: notes
+
+**What to say.**
+- **One shared ordination across any number of omics, plus per-omic feature rankings and a cross-omic covariance network.**
+- **rclr plus matrix completion handle sparsity and compositionality without pseudocounts.**
+- In benchmarks: better phenotype separation, stable feature selection, about 100 times faster than MMvec.
+- Across IBD, decomposition and mammalian gut data it replicates across cohorts and strengthens weak omics by adding context.
+- Available in gemelli (Python) and mia (R/Bioconductor).
+
+**Idea of the slide.** The five take-home messages of the talk.
+
+**Teaching cues.** About 2 min. Say these in your own words and invite questions. Next: the references.
+
+:::
+
+## References
+
+::: {#refs}
+:::
+
+::: {style="font-size: 0.7em"}
+Figures are adapted from @CordazzoVargas2026, published under
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+:::
+
+::: notes
+
+**What to say.** Nothing needs to be presented. Point people to the paper and the mia documentation for details.
+
+**Idea of the slide.** The reference list (Argelaguet et al. 2020 for MOFA+, Cordazzo Vargas et al. 2026 for Joint-RPCA, Martino et al. 2019 for RPCA), plus the statement that the figures are adapted from the paper under CC BY 4.0.
+
+**Teaching cues.** About 30 s. Use the slide as backup during questions.
+
+:::

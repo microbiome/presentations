@@ -1,0 +1,58 @@
+Package: presentations
+Title: Microbiome Data Science Slides
+Version: 0.1.0
+Description: Quarto slide decks about microbiome data science and multi-omics
+    with R/Bioconductor, built and published with GitHub Actions.
+License: CC BY 4.0
+Encoding: UTF-8
+Depends:
+    R (>= 4.5)
+Imports:
+    ade4,
+    anansi,
+    ape,
+    bartMachine,
+    bayesplot,
+    BiocPkgTools,
+    BiocStyle,
+    chromote,
+    ComplexHeatmap,
+    curatedMetagenomicData,
+    DESeq2,
+    dplyr,
+    ggalluvial,
+    ggforce,
+    ggimage,
+    ggplot2,
+    ggpubr,
+    ggrepel,
+    ggtree,
+    IntegratedLearner,
+    knitr,
+    lubridate,
+    maaslin3,
+    magick,
+    maps,
+    MGnifyR,
+    mia,
+    miaViz,
+    MultiAssayExperiment,
+    patchwork,
+    PMA,
+    pheatmap,
+    phytools,
+    picante,
+    plotly,
+    qrcode,
+    ragg,
+    rmarkdown,
+    scales,
+    scater,
+    tidymodels,
+    tidyr,
+    tidySummarizedExperiment,
+    tidytree,
+    tidyverse,
+    vegan,
+    webshot2,
+    yaml

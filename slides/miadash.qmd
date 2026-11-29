@@ -1,0 +1,112 @@
+---
+title: Microbiome Analysis Dashboard
+title-slide-attributes:
+  data-notes: "Title slide (~1 min). This is a short story talk of about 5-8 minutes plus a live try-out of 5-10 minutes, titled Microbiome Analysis Dashboard. It explains how the miaDash app came about, from iSEE to iSEEtree to miaDash, and ends with the audience trying the app themselves. Learning goals: know what iSEE, iSEEtree and miaDash are, understand why a graphical interface for mia is useful (for users who do not code, and for quick exploration), and be able to open the app. No prerequisites; knowing what a SummarizedExperiment is helps but is explained on the way. Next: the origin of the idea."
+---
+
+## Origins
+
+While attending workshops at EuroBioc2023, I got to play with iSEE.
+
+![](figures/eurobioc2023.png){fig-align="center" fig-alt="Banner of the European Bioconductor Conference, 20-22 September 2023, with the EuroBioC2023 hexagon logo"}
+
+::: notes
+
+**What to say.** The idea came at the EuroBioc2023 conference workshops, where the speaker tried iSEE, a graphical tool for exploring omics data in Bioconductor. This is a story talk: a conference workshop gave the seed, and a tool grew from it.
+
+**Teaching cues (~1 min).** Keep it personal and short. Next: what iSEE is.
+
+**Idea of the slide.** The start of the story. The text says that while attending workshops at EuroBioc2023 the speaker got to play with iSEE. The picture is the banner of the European Bioconductor Conference, 20 to 22 September 2023, with the hexagon logo of EuroBioC2023 (a city view with a river).
+
+:::
+
+## iSEE
+
+iSEE is a very nice app that lets you visualise SummarizedExperiment objects in an interactive way [@rue2018isee]. However it had no support for 🦠🦠🦠.
+
+![](figures/isee.svg){fig-align="center" fig-alt="Screenshot of the iSEE app with several linked interactive panels, such as scatter plots, a table and a heatmap"}
+
+::: notes
+
+**What to say.** iSEE is a Shiny app (a web app written in R) for interactively exploring SummarizedExperiment objects. Its panels are **linked**: selecting points in one panel can colour or select the same samples in another. The gap it left was that it knew nothing about microbiome-specific structure, such as taxonomy trees and abundance profiles.
+
+**Teaching cues (~1 min).** Likely question: what is a SummarizedExperiment? Answer: the standard Bioconductor container for assay matrices plus row and column metadata; TreeSummarizedExperiment extends it with trees. Next: the microbiome extension.
+
+**Idea of the slide.** It introduces iSEE (Rue-Albrecht et al. 2018). The text says it is a very nice app that visualises SummarizedExperiment objects interactively, but that it had no support for microbes (the three microbe emojis). The picture is a screenshot of iSEE with several linked interactive panels: scatter plots, a table and a heatmap.
+
+:::
+
+## iSEEtree
+
+So we thought why not adding support for 🦠🦠🦠, and we developed iSEEtree to visualise TreeSummarizedExperiment objects in an interactive way [@benedetti2024iseetree].
+
+![](figures/iseetree_snapshot.png){fig-align="center" fig-alt="Screenshot of iSEEtree showing abundance density plots and an abundance bar plot with data, visual and selection parameter panels"}
+
+::: notes
+
+**What to say.** The idea is simple: we wanted the iSEE experience for microbiome data, so we added **panels designed for TreeSummarizedExperiment objects**, such as abundance and abundance density plots and tree-based panels. The panels are linked as in iSEE.
+
+**Teaching cues (~1 min).** Cite the paper shown on the slide. Next: the limitation that still remained.
+
+**Idea of the slide.** It presents iSEEtree (Benedetti et al. 2024), the extension that visualises TreeSummarizedExperiment objects interactively. The screenshot shows an iSEEtree session with six panels: abundance density plots, a reduced dimension plot (ordination), an RDA plot, a stacked abundance bar plot, a row tree plot (phylogeny) and a complex heatmap. Each panel has collapsible data, visual and selection parameter sections underneath.
+
+:::
+
+## Half-way there!
+
+iSEEtree is very nice, but why not having a graphical user interface with full mia functionality, from importing data to plotting results?
+
+![](figures/iseetree_pipeline.png){fig-align="center" fig-alt="Workflow diagram: (i) import standardised data, (ii) construct a TreeSummarizedExperiment, (iii) explore it with iSEEtree"}
+
+::: notes
+
+**What to say.** iSEEtree covers only the last step, hence the title Half-way there: **users still needed R code for importing and processing the data**. A full graphical interface would let people with no coding experience go through the whole analysis.
+
+**Teaching cues (~1 min).** Walk through the figure left to right. Next: the full app.
+
+**Idea of the slide.** It states the remaining limitation. The text asks: iSEEtree is very nice, but why not have a graphical user interface with full mia functionality, from importing data to plotting results? The workflow diagram has three steps from left to right: (i) import standardised data (counts, sample metadata, feature metadata and a row tree as separate tables), (ii) construct a TreeSummarizedExperiment (the diagram shows how assays, taxonomic tree, row links and the row and column data are combined), and (iii) explore it with iSEEtree (a small iSEEtree screenshot).
+
+:::
+
+## miaDash
+
+An app that translates the mia functionality to a graphical user interface.
+
+![](figures/miadash_snapshot.png){fig-align="center" fig-alt="Screenshot of the miaDash app with Import, Manipulate, Estimate, Visualise and Output panels"}
+
+::: notes
+
+**What to say.** Each box corresponds to an mia function or group of functions, so that **users who do not code can do a basic analysis** by clicking, and users who do code can explore quickly. The Output box prints the object in the same form as you would see it in R.
+
+**Teaching cues (~1 min).** Likely question: can I export results or the code? Check the app itself; the slide does not say (there is a download button in the Output box). Next: try it live.
+
+**Idea of the slide.** It presents miaDash, an app that translates mia functionality to a graphical user interface. The screenshot shows the dashboard with five boxes: Import (choose a data set, for example GlobalPatterns, or upload your own), Manipulate (subset by prevalence and detection thresholds, agglomerate, transform), Estimate (compute alpha and beta diversity with a chosen assay and metric), Visualise (list of iSEEtree panels and a button to launch iSEE) and Output (a printout of the current TreeSummarizedExperiment and a download button).
+
+:::
+
+## Try the app
+
+Visit miaDash at [this address](https://miadash-microbiome.2.rahtiapp.fi/) or by scanning the QR code below.
+
+![](figures/miadash_qr.svg){fig-align="center" fig-alt="QR code linking to the miaDash app"}
+
+::: notes
+
+**What to say.** Ask everybody to open the app now. Suggest that they load an example data set in the Import panel, perhaps apply a transformation or compute a diversity index, and then launch a simple plot in Visualise. Encourage them to note anything confusing, as feedback is welcome.
+
+**Teaching cues (live try-out, ~5-10 min).** Leave the QR code on screen so students can open the app on their phones or laptops; the link was checked and responds. Shared hosting can be slow when many people connect at once, so have a screenshot or your own session ready as backup. Next: references.
+
+**Idea of the slide.** The invitation to try the app. The text gives a link to miaDash, hosted at miadash-microbiome.2.rahtiapp.fi, and a QR code that opens the same address on a phone.
+
+:::
+
+## References
+
+::: notes
+
+**What to say.** No talking needed. Wrap up and take questions (~2 min); invite people to report issues or ideas to the developers.
+
+**Idea of the slide.** The reference list: the iSEE paper (Rue-Albrecht et al. 2018) and the iSEEtree preprint (Benedetti et al. 2024).
+
+:::
+

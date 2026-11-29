@@ -1,0 +1,39 @@
+/* Brand tokens: the single source of truth for colours, shared by the slides and the home page.
+   --blue, --green and --brown are the exact brand colours in BOTH modes and are used for fills, bars and borders.
+   --*-ink are the same hues for use as TEXT: identical in light mode, lighter where dark backgrounds need contrast.
+   Light is the default; dark follows the OS unless the viewer picked a mode (data-theme on <html>). */
+:root {
+  --blue: #1a81c2;   /* Bioconductor blue */
+  --green: #87b13f;  /* Bioconductor green */
+  --brown: #704214;  /* mia brown */
+  --blue-ink: #1a81c2;
+  --green-ink: #5d8a1c;   /* the brand green is too light for small text on white */
+  --brown-ink: #704214;
+  --link: var(--blue-ink);
+  --ink: #16222d;
+  --muted: #5d6b77;
+  --bg: #ffffff;
+  --surface: #f3f7fa;
+  --line: #e1e9f0;
+  --glow1: rgba(26, 129, 194, .14);
+  --glow2: rgba(135, 177, 63, .14);
+  --code-kw: #1a6a9f; --code-str: #4f7a14; --code-num: #8a5a1f; --code-com: #6b7a86;
+  /* the three brand colours as a stripe, used as the signature bar on every page */
+  --brand-stripe: linear-gradient(90deg, var(--blue) 0%, var(--blue) 32%, var(--green) 44%, var(--green) 69%, var(--brown) 81%, var(--brown) 100%);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --blue-ink: #5db0ea; --green-ink: #87b13f; --brown-ink: #d9a066;
+    --ink: #eef3f7; --muted: #9fb0bd; --bg: #0e151b; --surface: #16202a; --line: #26343f;
+    --glow1: rgba(26, 129, 194, .20); --glow2: rgba(135, 177, 63, .12);
+    --code-kw: #7cc0ee; --code-str: #b4d97a; --code-num: #e3b27c; --code-com: #8b9ba8;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --blue-ink: #5db0ea; --green-ink: #87b13f; --brown-ink: #d9a066;
+  --ink: #eef3f7; --muted: #9fb0bd; --bg: #0e151b; --surface: #16202a; --line: #26343f;
+  --glow1: rgba(26, 129, 194, .20); --glow2: rgba(135, 177, 63, .12);
+  --code-kw: #7cc0ee; --code-str: #b4d97a; --code-num: #e3b27c; --code-com: #8b9ba8;
+  color-scheme: dark;
+}

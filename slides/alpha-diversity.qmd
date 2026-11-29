@@ -1,0 +1,789 @@
+---
+title: Alpha diversity
+subtitle: Diversity within a single sample
+title-slide-attributes:
+  data-notes: "Opening of the alpha diversity section, about 1 min. Idea: this title slide introduces the topic \"diversity within a single sample\". What to say: students will learn how to measure the diversity of one sample with richness (how many taxa), evenness and dominance (how balanced), Shannon (information), and Faith (phylogenetic diversity), how to choose indices (the recommendation is to report one from each family), and how to compute them with mia in a short live demo, followed by exercises from the OMA book. Rough plan of the section: concepts and formulas (about 30 min), demo (about 5 min), exercises (30-45 min), a few background slides on reference genomes and databases, and a preview of beta diversity. Prerequisites: R and the TreeSE container from the earlier sessions. Ask who has already computed a Shannon index. Transition: start with the definition of alpha diversity."
+execute:
+  echo: false
+  warning: false
+  message: false
+---
+
+```{r}
+#| label: slide
+#| include: false
+source("../R/live.R")
+```
+
+## Alpha diversity
+
+Measures diversity **within a single sample**
+
+Captures two key aspects:
+
+-   **Richness:** how many unique species are present
+-   **Evenness:** how evenly distributed they are
+
+::: notes
+
+**What to say.**
+- **Alpha diversity summarizes the community of one sample in a number.** Beta diversity, covered next, is about differences *between* samples.
+- **Richness = number of unique species (or taxa, OTUs, ASVs); evenness = balance of abundances.** Dominance is the opposite of evenness: one taxon takes most of the community.
+- Why it matters: comparing samples, describing ecological structure, and detecting dysbiosis (a disturbed community, often with lower diversity).
+
+**Idea of the slide.** This is the opening content slide of the section. It defines alpha diversity as the diversity *within one sample*: every sample gets its own summary number (or a few numbers), which can then be compared between samples or groups. The two bullets name the two ingredients that almost every index combines: richness (how many different taxa are present) and evenness (how equally the individuals are spread over those taxa; the opposite of dominance).
+
+**Teaching cues.** About 2 min. Before revealing the definitions, ask the audience for an example of a "diverse" and a "not diverse" community (a rainforest versus a wheat field works well) and let them say what they mean by diverse. Typical pitfall: students think diversity is only the species count. Transition: let us see richness and evenness as pictures.
+
+:::
+
+## Counting richness and evenness
+
+![](figures/richness-evenness-dots.png){fig-alt="Coloured dots in a field are sorted into a box, with one column per species, to count richness and evenness"}
+
+::: notes
+
+**What to say.**
+- **Richness is the number of columns; evenness is how similar the column heights are.**
+- Sorting individuals by species is exactly what we do computationally when we turn reads into an abundance table.
+
+**Idea of the slide.** A single picture that makes richness and evenness countable. On the left are individuals scattered in a field, each dot is one organism and the colour is its species (here light blue, green and black). The arrow leads to a box in which the same individuals are sorted into one column per species, so that you can read the community as a bar-chart-like stack. In this example there are three species (richness = 3) with clearly unequal counts: many blue dots, a few green and a single black one, so the community is uneven.
+
+**Teaching cues.** About 1 min. Let the audience count the species themselves and judge by eye whether the dots are spread evenly across species before you say anything. Question to ask: "Would the answer change if I only looked at a small corner of the field?" (this foreshadows finite sampling). Transition: next we separate the two ideas explicitly and show that they are independent.
+
+:::
+
+
+## Richness versus evenness
+
+```{r}
+#| label: alpha
+#| fig-alt: "Three circles with coloured dots illustrating high richness with low evenness, low richness with high evenness, and high richness with high evenness"
+
+library(ggplot2)
+library(dplyr)
+library(ggforce)
+
+set.seed(42)
+
+# Helper to generate random points in circle
+random_in_circle <- function(n, radius = 1) {
+  theta <- runif(n, 0, 2 * pi)
+  r <- radius * sqrt(runif(n))
+  data.frame(
+    x = r * cos(theta),
+    y = r * sin(theta)
+  )
+}
+
+# Define 3 consistent colors
+colors <- c("#1b9e77", "#d95f02", "#7570b3", "black")
+
+# Panel 1: High richness (3 species), low evenness (dominance by species 1)
+df1 <- random_in_circle(10) |>
+  mutate(
+    species = factor(c(rep(1, 7), rep(2, 1), rep(3, 1), rep(4, 1))),
+    Sample = "High richness,\nlow evenness"
+  )
+
+# Panel 2: Low richness (1 species), high evenness (even use, but only 1 type)
+df2 <- random_in_circle(6) |>
+  mutate(
+    species = factor(c(rep(1, 3), rep(2, 3))),
+    Sample = "Low richness,\nhigh evenness"
+  )
+
+# Panel 3
+df3 <- random_in_circle(8) |>
+  mutate(
+    species = factor(c(rep(1, 2), rep(2, 2), rep(3, 2), rep(4, 2))),
+    Sample = "High richness,\nhigh evenness"
+  )
+
+# Combine
+df <- bind_rows(df1, df2, df3)
+
+# Plot
+ggplot(df, aes(x = x, y = y)) +
+  geom_circle(aes(x0 = 0, y0 = 0, r = 1.1), 
+              inherit.aes = FALSE, color = "gray60", linetype = "dashed") +
+  geom_point(aes(fill = species), shape = 21, color = "black", size = 10, alpha = 0.9) +
+  scale_fill_manual(values = colors) +
+  facet_wrap(~Sample, nrow = 1) +
+  coord_fixed(xlim = c(-1.3, 1.3), ylim = c(-1.3, 1.3)) +
+  theme_void(base_size = 14) +
+  theme(
+    legend.position = "none",
+    strip.text = element_text(face = "bold", size = 13),
+    plot.title = element_text(hjust = 0.5, face = "bold", size = 16)
+  )
+```
+
+::: notes
+
+**What to say.**
+- **Richness and evenness are independent properties**: a sample can be rich but dominated by one taxon, or poor but perfectly even. Any single number hides this.
+- High richness = many colours; high evenness = similar number of dots per colour; low evenness = dominance by one species.
+
+**Heads-up for the teacher:** the code comments do not match the plot exactly. The comment says the low-richness panel has "1 species", but it actually contains two species (three dots each), and the high-richness/low-evenness panel has four colours although the comment says three. Also check the panel order on screen before pointing, because the facets are ordered alphabetically, not in the order of the code.
+
+**Idea of the slide.** Three circles, each one a sample, each dot an individual, colour = species. The facet titles read, from left to right: high richness / high evenness, high richness / low evenness, low richness / high evenness. In the first circle several colours are present with similar numbers of dots each. In the second circle several colours are present but one colour dominates. In the third circle only few colours are present, used about equally. The figure is simulated in R with a fixed random seed (code is hidden), so it looks the same every time.
+
+**Teaching cues.** About 2 min. Ask: "Which sample is the most diverse?" Answer: it depends on the index, which is why several indices are used. Transition: how reliable is a count made from a finite sample?
+
+:::
+
+## Finite sampling
+
+![](figures/finite-sampling-cartoon.png){fig-align="center" fig-alt="Cartoon of a sequencer sampling only some of the DNA fragments in a pool"}
+
+::: {.aside}
+Source: [github.com/mblstamps/stamps2019](https://github.com/mblstamps/stamps2019)
+:::
+
+::: notes
+
+**What to say.**
+- **A sample captures only part of the community, so observed richness is an underestimate of the true richness.** Rare taxa are the ones most likely to be missed.
+- The result depends on sequencing depth: a deeper sample finds more taxa, so comparing richness between samples with very different depth is unfair.
+- This motivates the richness estimators (Chao1, ACE) on the richness slide and the practice of reporting several indices.
+
+**Idea of the slide.** A cartoon (from the STAMPS 2019 course, credited on the slide) in which a sequencer, drawn as a laptop attached to a pole, picks up only some of the DNA fragments that float in a pool. The point is that sequencing is a sampling process: we never observe the whole community, only a limited number of reads drawn from it.
+
+**Teaching cues.** About 1.5 min. Ask: "If I sequence the same stool sample twice, will I get exactly the same species list?" (No, especially for the rare taxa.) Likely question: "Do I need to rarefy?" Answer: that is a separate topic, see the OMA book. Transition: with those caveats in mind, here is how alpha diversity is used in real studies.
+
+:::
+
+
+## Applications
+
+Alpha diversity, ageing and body-mass index across the life span.
+
+![](figures/shannon-diversity-low-diversity-samples.png){fig-align="center" fig-alt="Scatter plot of Shannon diversity against age with low-diversity samples circled"}
+
+::: {.aside}
+Data: HITChip Atlas, [Lahti et al. Nat Comm 2014](https://doi.org/10.1038/ncomms5344)
+:::
+
+::: notes
+
+**What to say.**
+- **Alpha diversity is a convenient summary variable that can be related to host variables** such as age and BMI in a large population cohort.
+- Reading the plot aloud for the audience: x = age, y = Shannon diversity, size = BMI, ellipse = low-diversity outliers.
+- Do not over-interpret: the point is to show a typical use, not to claim a causal relationship.
+
+**Idea of the slide.** An example application from the HITChip Atlas cohort (Lahti et al. 2014, linked on the slide). The scatter plot has age in years on the x-axis (about 0 to 75+) and Shannon diversity on the y-axis (roughly 4 to 6). Each dot is a person, dot size and darkness encode body-mass index (legend at the right). A smoothed curve with a confidence band runs through the cloud: diversity rises steeply in early life and then stays roughly flat in adulthood. The ellipse marked "Low diversity samples" highlights a group of adults whose diversity is clearly lower than their peers, a subgroup that is interesting in its own right.
+
+**Teaching cues.** About 2 min. Ask students what they would expect for the infant end of the curve and why (a young gut community is still being established). Transition: another application, this time with diet.
+
+:::
+
+
+## Applications
+
+![](figures/koenen2021-food-score-diversity.png){fig-alt="Screenshot of Koenen et al. 2021 showing associations of food scores with alpha and beta diversity"}
+
+::: notes
+
+**What to say.**
+- **Alpha diversity is routinely used as an outcome (or predictor) in epidemiological studies**, here to test whether diet quality relates to the gut microbiome.
+- Notice that the figure reports both alpha and beta diversity: they answer different questions.
+
+**Idea of the slide.** A second application, shown as a screenshot of a published paper (Koenen et al. 2021, Am J Clin Nutr, "Associations of healthy food choices with gut microbiota profiles", n = 4930). The panel at the bottom left lists food groups and shows, as bars with annotated P-values, how strongly a combined healthy-food score and individual food groups are associated with alpha diversity (Shannon index) and with beta diversity (the PCoA plot at the right, with samples coloured by dominant genus). The text is small and is not meant to be read in detail.
+
+**Teaching cues.** About 1.5 min. Ask: "If you were planning such a study, which alpha diversity index would you choose and why?" Collect answers and promise to come back to it on the recommendation slide. Transition: now the actual definitions, starting with the simplest, richness.
+
+:::
+
+
+## Richness {.smaller}
+
+$$
+R = \text{Number of unique species}
+$$
+
+**Observed richness**
+
+-   Counting the number of unique species
+
+**True richness** to be estimated based on a finite sample (Sanders, 1968)
+
+-   Chao1: more sensitive to sampling effort
+-   ACE: more stable, emphasizes information from rare taxa
+
+::: notes
+
+**What to say.**
+- **Observed richness is the simplest diversity metric: count how many unique taxa are detected in the sample.** It ignores abundance completely: a taxon seen once counts as much as a dominant one.
+- **True richness is estimated.** Both estimators use the rare taxa, i.e. the ones seen once (singletons) or twice (doubletons), to guess how many taxa were missed. Chao1 is more sensitive to sampling effort; ACE is more stable and puts emphasis on information from rare taxa. Keep it at this level; no formulas are needed.
+- Pitfalls: richness depends strongly on sequencing depth and on the abundance filtering you applied; singletons in amplicon data may be sequencing errors, so estimators that rely on them need care.
+
+**Idea of the slide.** Introduces richness R as the number of unique species and distinguishes two things: the observed richness (what we count in our data) and the true richness (what is really in the ecosystem), which has to be estimated from a finite sample (the idea goes back to Sanders 1968). Two classical estimators are named: Chao1 and ACE.
+
+**Teaching cues.** About 2 min. Likely question: "Do I need to rarefy first?" Answer: this is a separate, debated topic; point to the OMA book. Transition: richness ignores abundance, so next an index that uses it, Shannon.
+
+:::
+
+## Shannon diversity
+
+$$
+H' = - \sum_{i=1}^{R} p_i \log(p_i)
+$$
+
+*where:*
+
+-   $p_i$ = relative abundance of species $i$
+-   $R$ = total number of species
+
+Combines richness and evenness in one metric.
+
+::: notes
+
+**What to say.**
+- **Shannon combines richness and evenness in a single metric**: it grows when there are more taxa and when they are more equally abundant.
+- In words: for every taxon take its share times the log of that share, add them up, and flip the sign (the logs of shares below one are negative).
+- Higher values mean a more diverse community. It is zero for a community with a single taxon. There is no fixed upper bound, but for a given richness R the maximum is the logarithm of R, reached when all taxa are equally abundant. The base of the logarithm (natural log, log2, log10) changes the scale, so check what the software uses (mia uses the natural logarithm by default).
+- Useful interpretation: exp(H) is the "effective number of species", the number of equally abundant species that would give the same Shannon value. This is Hill number q = 1, see the Hill slide.
+- Shannon is relatively sensitive to rare taxa compared with Simpson, which is dominated by the abundant taxa.
+
+**Idea of the slide.** The formula of the Shannon index: H' is minus the sum over all R taxa of the relative abundance p_i times its logarithm. The two bullets define p_i (the share of taxon i in the sample, so the p_i sum to one) and R (the number of taxa).
+
+**Teaching cues.** About 2 min. Do a mental example: two equally abundant taxa give H = ln 2. Transition: dividing Shannon by its maximum gives evenness.
+
+:::
+
+## Pielou's evenness
+
+$$ E = \frac{Shannon\ diversity}{ln(Obs.\ Richness)} = \frac{H}{ln(S)}$$
+
+::: notes
+
+**What to say.**
+- **Pielou's evenness is Shannon relative to its maximum possible value for that richness.** It ranges from 0 (one taxon dominates completely) to 1 (all taxa equally abundant).
+- It separates the evenness part from the richness part, so it is useful when you want to know whether a diversity difference is driven by "how many" or by "how balanced".
+- Pitfall: it is undefined for a sample with only one taxon (log 1 = 0), and it depends on observed richness, so it inherits the sampling-depth problems of richness.
+
+**Idea of the slide.** Pielou's evenness is the Shannon diversity divided by the natural logarithm of the observed richness: E = H / ln(S). Since ln(S) is the largest value Shannon can reach for S taxa, E tells how close the community is to perfectly even.
+
+**Teaching cues.** About 1 min. Ask: "If two samples have the same Shannon value but different richness, which has the higher evenness?" (The one with the lower richness.) Transition: the opposite viewpoint, dominance.
+
+:::
+
+
+## Berger-Parker dominance
+
+Maximum relative abundance in the sample; or relative abundance $p_i$ of the most abundant type.
+
+$$
+max_i (p_i)
+$$
+
+::: notes
+
+**What to say.**
+- **It is the easiest index to explain and to interpret**: "the most common taxon makes up X percent of the community".
+- **A high value means one taxon dominates, so it moves in the opposite direction from evenness and diversity.** It is a dominance index, not a diversity index (its inverse, 1 / max p_i, is the Hill number for very large q).
+- It is not sensitive to the rare taxa at all, which makes it robust to sequencing depth, a big practical advantage.
+
+**Idea of the slide.** Berger-Parker dominance is the maximum relative abundance in the sample, the relative abundance p_i of the single most abundant taxon: max over i of p_i.
+
+**Teaching cues.** About 1 min. Ask: "In a gut sample where Bacteroides is 60 percent of reads, what is Berger-Parker?" (0.6.) Transition: another dominance index, Simpson.
+
+:::
+
+
+## Simpson's dominance index
+
+Simpson index $\lambda$ measures how likely two randomly picked individuals represent the same species.
+
+$$\lambda = \sum_{i=1}^{R} p_i^2$$
+
+*where:*
+
+-   $p_i$ = relative abundance of species $i$
+-   $R$ = richness, or the number of unique species
+
+::: notes
+
+**What to say.**
+- **Simpson's lambda measures dominance: the higher it is, the more likely two random picks are the same species, so the lower the diversity.**
+- It is easy to interpret and always lies between 0 and 1 (it is 1 for a single taxon and 1/R for a perfectly even community).
+- Squaring the abundances means that abundant taxa count most and rare taxa hardly matter.
+- Technical caveat: this formula assumes a large sample and sampling with replacement. Variants exist for small samples and sampling without replacement (see Wikipedia). They can matter in low-diversity environments. The original notes ask to check which version the mia and vegan implementations use before claiming an exact definition.
+
+**Idea of the slide.** Simpson's index lambda is the probability that two individuals picked at random from the sample belong to the same species. It is computed as the sum over all R species of the squared relative abundance p_i. The bullets again define p_i and R (richness).
+
+**Teaching cues.** About 2 min. Make it concrete with two dice-like draws: with two equally abundant taxa lambda = 0.5. Transition: lambda goes down when diversity goes up, so how do we turn it into a diversity?
+
+:::
+
+## Simpson's diversity?
+
+However, the original Simpson index $\lambda$ decreases with diversity. Therefore we typically use:
+
+-   Inverse Simpson: $1 / \lambda$ (the most common case of Simpson's diversity)
+-   Reciprocal Simpson (or Gini-Simpson): $1 - \lambda$
+
+::: notes
+
+**What to say.**
+- **Inverse Simpson (1 / lambda) is the most common form of "Simpson's diversity"**; it is the effective number of species when abundant taxa are emphasised (Hill number q = 2), so it can be as large as the richness.
+- **Gini-Simpson (1 - lambda) is the probability that two random picks are different species**, bounded between 0 and 1.
+- **Pitfall: papers and software use these names inconsistently** ("Simpson index" sometimes means lambda, sometimes 1 - lambda, sometimes 1/lambda). Always check the definition behind the number.
+
+**Idea of the slide.** The raw Simpson index lambda decreases as diversity increases, which is confusing for something called an "index of diversity". Two standard transformations fix the direction: the inverse Simpson 1 / lambda and the Gini-Simpson (also called reciprocal Simpson in this deck) 1 - lambda.
+
+**Teaching cues.** About 1.5 min. Ask: "A sample has lambda = 0.25; what are inverse Simpson and Gini-Simpson?" (4 and 0.75; four equally abundant species would give exactly this.) Transition: all of these indices are connected through Hill numbers.
+
+:::
+
+
+## Hill's diversity: a unifying concept {.smaller}
+
+True diversity, the effective number of types, refers to the number of equally abundant types needed for the average proportional abundance of the types to equal what is observed in the dataset of interest.
+
+$$
+^qD = \frac{1}{M_{q-1}} = (\sum_{i=1}^R p_i^q)^\frac{1}{1-q},
+$$
+
+where (again)
+
+-   $p_i$ is relative abundance of species $i$,
+-   $R$ is the richness (number of species)
+-   $q^D$ is the Hill number of order $q$, the effective number of species
+-   Denominator $M_{q-1}$: average relative abundance, with weighted generalized mean with exponent $q − 1$.
+
+::: notes
+
+**What to say.**
+- This is the most mathematical slide. For a mixed audience give the intuition first: **diversity expressed as an effective number of species, in the same unit for every index**.
+- **q controls the sensitivity to rare taxa**: q = 0 counts all taxa equally (richness), larger q gives more and more weight to the abundant ones.
+- The exponent q-1 in the mean: q = 0 gives the weighted harmonic mean, q = 1 the weighted geometric mean (the formula is taken as a limit here), q = 2 the weighted arithmetic mean. As q goes to infinity the generalized mean approaches the largest p_i, the proportional abundance of the most abundant species.
+- Do not derive anything; the next slide lists the consequences.
+
+**Idea of the slide.** Hill numbers unify the previous indices into one family. The effective number of types (true diversity) is the number of equally abundant types that would be needed to reproduce the observed diversity. The formula qD = (sum of p_i to the power q) to the power 1/(1-q) has a single parameter, the order q, which sets how much weight rare versus abundant taxa get. Equivalently it is 1 / M, where M is the weighted generalized mean of the relative abundances with exponent q-1.
+
+**Teaching cues.** About 3 min. Ask: "If a community has Hill number 8 at q = 1, what does that mean?" (It is as diverse as 8 equally abundant species.) Transition: the special cases on the next slide.
+
+:::
+
+## Hill's diversity: a unifying concept
+
+Common diversity measures are special cases:
+
+-   $q = 0$: Observed Richness
+-   $q = 1$: Shannon diversity
+-   $q = 2$: (Inverse) Simpson diversity
+-   $q ≠ 1$: Renyi entropy
+-   $q = \infty$: $\frac{1}{{^{\infty}}D}$: Berger-Parker index
+
+::: notes
+
+**What to say.**
+- **q = 0: observed richness. q = 1: Shannon diversity (more exactly exp of Shannon). q = 2: inverse Simpson diversity. q = infinity: the inverse of Berger-Parker dominance.** The Renyi entropy is the logarithm of the Hill number and exists for all orders q other than 1 (at q = 1 it reduces to Shannon entropy).
+- **Take-away: most of the indices on the previous slides belong to one family that differs only in how much weight is given to rare taxa.** Reporting a diversity profile across q gives the full picture.
+
+**Idea of the slide.** A list showing that familiar indices are special cases of the Hill number of order q.
+
+**Teaching cues.** About 1.5 min. Likely question: "Which q should I use?" Answer: report several; see the recommendation slide. Transition: so far all indices treated taxa as unrelated, next we add phylogeny.
+
+:::
+
+
+## Faith phylogenetic diversity
+
+Faith index incorporates phylogenetic differences (tree) to diversity: sum of branch lengths in a phylogenetic tree that connects all species present in a sample.
+
+```{r}
+#| label: faith
+#| fig-alt: "A random phylogenetic tree with the species present in a sample marked in red, and the same tree with branch lengths that contribute to Faith's PD highlighted"
+
+library(ape)
+library(phytools)
+library(ggtree)
+
+# Example: Create or load a phylogenetic tree
+set.seed(123)
+tree <- rtree(10)  # Random tree with 10 tips
+
+# Define which species are present in a sample
+present_species <- c("t1", "t3", "t5", "t7")
+
+# Calculate Faith's PD manually for visualization
+pd_value <- sum(tree$edge.length[tree$edge[,2] %in% 
+                which(tree$tip.label %in% present_species)])
+
+# Visualize with ggtree
+library(ggtree)
+library(ggplot2)
+
+# Mark present species
+tip_data <- data.frame(
+  label = tree$tip.label,
+  present = tree$tip.label %in% present_species
+)
+
+# Plot
+p1 <- ggtree(tree) %<+% tip_data +
+  geom_tiplab(aes(color = present), size = 4) +
+  geom_tippoint(aes(color = present), size = 3) +
+  scale_color_manual(values = c("FALSE" = "gray70", "TRUE" = "red")) +
+  theme(legend.position = "right") +
+  ggtitle(paste0("Faith's PD = ", round(pd_value, 2)))
+
+
+library(tidytree)
+
+# Get the minimal subtree spanning present species
+present_nodes <- which(tree$tip.label %in% present_species)
+
+# Identify all branches in the path
+edge_data <- as.data.frame(tree$edge)
+colnames(edge_data) <- c("parent", "node")
+edge_data$length <- tree$edge.length
+edge_data$edge_num <- 1:nrow(edge_data)
+
+# Mark edges that contribute to PD
+# (This requires finding the minimal spanning tree)
+library(tidytree)
+tree_tbl <- as_tibble(tree)
+
+# Create plot with edge highlighting
+p2 <- ggtree(tree, aes(color = node %in% present_nodes)) +
+  geom_tiplab(size = 3) +
+  scale_color_manual(values = c("TRUE" = "red", "FALSE" = "gray70")) +
+  geom_text(aes(x = branch, label = round(branch.length, 2)), 
+            vjust = -0.5, size = 2.5)
+
+
+library(patchwork)
+p1 + p2
+
+library(picante)
+
+# Your OTU table (samples x species)
+otu_table <- matrix(rpois(50, 5), nrow = 5, ncol = 10)
+rownames(otu_table) <- paste0("Sample", 1:5)
+colnames(otu_table) <- tree$tip.label
+
+# Calculate Faith's PD
+pd_result <- pd(otu_table, tree, include.root = TRUE)
+# print(pd_result)
+```
+
+::: notes
+
+**What to say.**
+- **Faith's PD adds evolutionary relatedness to richness**: species that are distant relatives add long branches, close relatives add little.
+- **Two samples with the same richness can have very different PD**, depending on whether their species are closely or distantly related.
+- It needs a phylogenetic tree for the taxa in the data (in mia: the rowTree of the TreeSE).
+
+**Heads-up for the teacher:** the slide code computes the PD value shown in the left plot as the sum of the terminal (tip) branches only, instead of the full subtree that spans the present species, so the number in the figure is only a rough illustration, not a correct Faith's PD. The right panel highlights nodes, not the exact spanning branches. A correct computation is done in the picante package or in mia. Do not use that number as a quantitative example.
+
+**Idea of the slide.** Introduces Faith's phylogenetic diversity (PD): the sum of the branch lengths of the phylogenetic tree that connects all species present in a sample. Two small trees are drawn from a random example tree with 10 tips (fixed seed, so illustrative only; not real data). On the left the species present in the sample are marked in red and the title reports a PD value. On the right the same tree is drawn with branch lengths printed and the branches belonging to the present species coloured red.
+
+**Teaching cues.** About 2.5 min. Ask the audience to find, on the tree, which sample would have the higher PD. Transition: is the phylogenetic information worth it? Evidence from a published study.
+
+:::
+
+
+## Faith phylogenetic diversity
+
+Phylogenetic diversity provides increased statistical power to differentiate age groups in shotgun metagenomics but not in 16S rRNA sequencing.
+
+![](figures/power-faith-pd-vs-observed-features.png){fig-align="center" fig-alt="Statistical power against sample size for Faith PD and observed features in 16S and metagenomics data" height="320px"}
+
+::: {.aside}
+Armstrong et al. (2021), Genome Research.
+:::
+
+::: notes
+
+**What to say.**
+- **Phylogenetic diversity gave more statistical power to differentiate age groups in shotgun metagenomics, but not in 16S rRNA sequencing.**
+- Read it as: for the same number of subjects you are more likely to detect a true difference with Faith's PD in the metagenomic data.
+- Caveat: this is one study and one question (age groups); it supports, but does not prove, a general rule.
+
+**Idea of the slide.** Statistical power curves from Armstrong et al. (2021, Genome Research). The x-axis is sample size (about 200 to 1000), the y-axis power (0 to 1). Panel A is 16S rRNA data: the red curve (Faith's PD) and the olive curve (observed features) nearly overlap and both approach power 1 at large sample sizes. Panel B is shotgun metagenomics: the Faith's PD curve is clearly above the observed-features curve at every sample size. The task was to differentiate age groups.
+
+**Teaching cues.** About 2 min. Define power if needed: the probability of detecting a real effect. Ask why a tree could help metagenomics more than 16S (a possible explanation: much finer and more complete tree coverage and information). Transition: what the tree looks like in that study.
+
+:::
+
+
+## Faith phylogenetic diversity {.smaller}
+
+Phylogenetic tree colored by age-group log of the likelihood ratio of older to younger adults per node.
+
+![](figures/faith-pd-boxplot-and-tree.png){fig-alt="Faith's PD by age group as boxplots (A) and a circular phylogenetic tree coloured by likelihood of enrichment in older versus younger adults (B)" fig-align="center" height="235px"}
+
+(*A*) Distribution of Faith's PD by age group on the full data set.
+
+(*B*) Web of Life (WoL) phylogenetic tree, branches colored by log likelihood of old vs. young adults (**FINRISK cohort**).
+
+::: {.aside}
+Armstrong et al. (2021), Genome Research.
+:::
+
+::: notes
+
+**What to say.**
+- **Phylogenetic structure carries signal about age: whole clades of the tree, not just single species, shift with age.** This is exactly the kind of information a species-count index cannot capture.
+- The figure is dense and the text is small; summarize it rather than reading it.
+
+**Idea of the slide.** Two panels from the same study, on the FINRISK cohort. Panel A: boxplots of Faith's PD by age group on the full data set. Panel B: a circular phylogenetic tree (the Web of Life tree) with branches coloured by the log likelihood ratio of a taxon being enriched in older versus younger adults. The inner ring shows that log likelihood ratio at the tips; the outer ring is coloured by the phylum of each tip. Red ellipses mark two clades enriched for samples from older individuals.
+
+**Teaching cues.** About 2 min. Point to panel A first (the simple result), then show the tree and the two ellipses. Do not quote values. Transition: Faith's PD used to be slow; the next slide is about the implementation.
+
+:::
+
+## Fast Faith implementation
+
+Efficient computation of Faith's phylogenetic diversity with applications in characterizing microbiomes.
+
+TreeSE (gray) versus phyloseq (black)
+
+![](figures/faith-pd-runtime-and-memory.png){fig-align="center" fig-alt="Execution time and allocated memory against number of samples for family agglomeration and Faith diversity; TreeSE in gray and phyloseq in black" height="300px"}
+
+::: {.aside}
+Armstrong et al. (2021), Genome Research.
+:::
+
+::: notes
+
+**What to say.**
+- **The efficient implementation makes Faith's PD practical for large datasets**: it needs less time and memory than the phyloseq approach and scales better with the number of samples.
+- This is why mia can compute Faith's PD quickly in the demo. Do not quote exact numbers unless you have checked the figure.
+
+**Idea of the slide.** A comparison of computing cost between the TreeSE-based implementation (grey) and the phyloseq-based one (black), from Armstrong et al. (2021). Four small panels on log axes: the columns are family agglomeration and Faith diversity, the top row is execution time, the bottom row allocated memory, and the x-axis is the number of samples. In the figure the black phyloseq lines are higher than the grey TreeSE lines, most clearly for Faith diversity where the black curve rises steeply.
+
+**Teaching cues.** About 1.5 min. Explain log axes: a straight line going up on a log scale means a power-law growth, and a vertical gap of one gridline is a factor of ten. Transition: now a practical recommendation that wraps up the theory.
+
+:::
+
+
+## Recommendation
+
+Guidelines for alpha diversity, to capture complementary views: @cassol2025
+
+-   **Richness:** number of observed unique species
+-   **Dominance:** Berger-Parker
+-   **Information:** Shannon
+-   **Phylogenetics:** Faith
+
+::: notes
+
+**What to say.**
+- **Analyze and report all four aspects, because they capture different parts of a community.**
+- Dominance captures evenness, with inverse direction.
+- Changes in alpha diversity have been associated with health outcomes, so these summaries are worth reporting even though no single number is sufficient.
+- Pitfall: do not pick the index after seeing which one gives a significant result.
+
+**Idea of the slide.** A recommendation, based on Cassol et al. 2025 (Scientific Reports, key features and guidelines for microbial alpha diversity metrics), to use one metric from each complementary family: richness (observed unique species), dominance (Berger-Parker), information (Shannon) and phylogenetics (Faith).
+
+**Teaching cues.** About 2 min. Ask students to say, for each earlier slide, which family it belongs to, and which family they would use for their own data. This also answers the earlier question about the diet study. Transition: now we compute them in R.
+
+:::
+
+## Demonstration {.center}
+
+::: notes
+
+**What to say.** We will compute alpha diversity with mia (addAlpha) and plot it with miaViz (plotBoxplot).
+
+**Idea of the slide.** Section divider for the live demonstration, with no content of its own.
+
+**Teaching cues.** About 30 s. Switch to RStudio (or your R session) for the live demo and make sure the packages and the Tengeler2020 example data are available. Transition: the first line of code.
+
+:::
+
+
+##  {auto-animate="true"}
+
+``` r
+library(mia)
+tse <- addAlpha(tse)
+```
+
+::: notes
+
+**What to say.**
+- **addAlpha() computes several indices at once (richness, Shannon, dominance, Faith and others) and stores them next to the other sample metadata.** After this they can be used like any variable in colData, for example for plotting or statistical tests.
+- Faith's PD needs a phylogenetic tree in the object (the rowTree); this example dataset has one.
+- The tse object itself is created on the next slide in the hidden code (Tengeler2020 from mia).
+
+**Idea of the slide.** The first step of the demo, two lines of code. library(mia) loads the package; addAlpha(tse) calculates the alpha diversity indices for every sample of the TreeSE object tse and stores them as new columns in its colData (one row per sample). The slide has no output because nothing is printed. The next slide extends the same code (auto-animate), so this line stays on screen.
+
+**Teaching cues.** About 1 min. Run the line live and inspect the new columns with colnames(colData(tse)). Likely question: "Can I choose a single index?" Answer: yes, with the function arguments, see the help page of addAlpha. Transition: let us plot one of them.
+
+:::
+
+
+##  {auto-animate="true"}
+
+``` r
+library(mia)
+tse <- addAlpha(tse)
+
+library(miaViz)
+plotBoxplot(tse, col.var = "faith_diversity", x = "patient_status") +
+    labs(x = "Diagnosis", y = "Faith's diversity")
+```
+
+```{r}
+#| label: demo
+#| fig-alt: "Boxplot of Faith's diversity by diagnosis (ADHD versus control) in the Tengeler2020 data"
+
+library(mia)
+library(miaViz)
+data("Tengeler2020")
+tse <- Tengeler2020
+
+tse <- addAlpha(tse)
+
+plotBoxplot(tse, col.var = "faith_diversity", x = "patient_status") +
+    labs(x = "Diagnosis", y = "Faith's diversity")
+```
+
+::: notes
+
+**What to say.**
+- **plotBoxplot() returns a ggplot object**, so any ggplot2 additions (labs(), themes) work.
+- The plot is descriptive. It shows a possible difference in spread and location, but **no significance test is done here**, so do not claim a difference.
+- Expected output when the students run the code: one box per diagnosis group.
+
+**Idea of the slide.** The full demo. The code (on top) loads mia and miaViz, calls addAlpha(), then plotBoxplot() draws a boxplot of the Faith diversity column grouped by patient_status, with axis labels set by labs() (x = Diagnosis, y = Faith's diversity). The hidden code behind the picture loads the Tengeler2020 dataset first. The plot shows two boxes, ADHD on the left and Control on the right, with the individual samples as jittered points. The ADHD box is taller (a wider spread of Faith diversity) and its median is slightly higher than that of the controls; the control box is narrower. The y-axis spans roughly 4 to 8.
+
+**Teaching cues.** About 3 min demo. Ask students to try another index by choosing another column name from colData(tse) after addAlpha(). Likely question: "Is the difference significant?" Answer: not tested here; a Wilcoxon test would be the typical next step (and the exercises address it). Transition: now the students try it.
+
+:::
+
+
+## Exercises
+
+::: callout-tip
+## OMA online book, Chapter 13: Alpha diversity
+
+[microbiome.github.io/OMA › Alpha diversity](https://microbiome.github.io/OMA/docs/devel/pages/alpha_diversity.html)
+
+Exercises **1.2, 1.3, 1.4, 1.9, 1.10**
+:::
+
+::: notes
+
+**What to say.**
+- Work through the listed exercises individually or in pairs; the book chapter explains the functions that are needed.
+- Ask them to note down which indices they used and why, to connect back to the recommendation.
+
+**Idea of the slide.** Instructions for the hands-on part: a callout pointing to the alpha diversity chapter of the OMA online book (link on the slide) with the list of exercises to do: 1.2, 1.3, 1.4, 1.9 and 1.10.
+
+**Teaching cues.** About 30 to 45 min depending on the schedule. Circulate and help. Frequent problems: package versions (the chapter uses the development version of OMA), and missing tree for Faith. Call the group back to discuss the results before moving on. Transition: the last few slides give background on why richness depends on the reference data.
+
+:::
+
+## Metacommunity and total richness
+
+![](figures/uhgg-reference-genomes-paper.png){fig-alt="Screenshot of the paper presenting the unified catalog of 204,938 reference genomes from the human gut microbiome"}
+
+::: notes
+
+**What to say.**
+- **The total richness of the metacommunity, the pool of all taxa that could be found, is known only through reference genomes.** Whatever we can detect in a sample is limited by what the reference contains.
+- High-quality reference genomes are required for taxonomic assignment and functional characterization of the gut microbiota, and catalogs like the UHGG enable studies linking genotypes to phenotypes.
+- Mention only the main message; the figures are background, not results to memorize.
+
+**Idea of the slide.** A screenshot of the paper that presents the Unified Human Gastrointestinal Genome collection (UHGG; Almeida et al. 2021, Nature Biotechnology). The panels show a world map of where the genomes come from and a curve of the number of species against the number of genomes (all species versus without singletons; the "all species" curve keeps rising at 200,000 genomes while the other levels off). The text lists the key facts of the catalog: 4,644 gut prokaryotes (more than 70 percent lack cultured representatives) and 204,938 non-redundant genomes; more than 170 million protein sequences collated into the UHGP catalog, which more than doubles the number of gut proteins compared with the Integrated Gene Catalog; 40 percent of the proteins lack functional annotation; intraspecies variation reveals a large reservoir of accessory genes and single-nucleotide variants, many specific to human populations.
+
+**Teaching cues.** About 2 min. Transition: how does detection of species work in metagenomic data?
+
+:::
+
+## Detecting species in metagenomics
+
+![](figures/metagenomics-binning-mock-community.png){fig-alt="Schematic of genome binning from metagenomic reads and a PCA of binned contigs for a mock community"}
+
+::: notes
+
+**What to say.**
+- **Species detection in metagenomics depends on the method (reference-based classification or assembly and binning) and on the reference.** Different pipelines may detect different numbers of species in the same sample.
+- A mock community, where the truth is known, is the right way to evaluate this.
+- Stay with what the figure shows and do not state numerical results.
+
+**Idea of the slide.** A two-part figure showing how species are detected in metagenomics. Left, a schematic from a metagenomics workshop: all genomes in a sample are sequenced into reads, reads are assembled into contigs, and contigs are grouped (binned) into bins that represent genomes. Right, a PCA of binned contigs for a mock community, where colours indicate the true genomes and ellipses indicate the clusters detected by the binning method; the clusters are partly overlapping, which shows that binning is imperfect even for a known community.
+
+**Teaching cues.** About 1.5 min. Ask: "What would happen to richness if a genome is split into two bins?" (Richness would be overestimated.) Transition: reference databases and their taxonomies.
+
+:::
+
+## On reference databases
+
+![](figures/gtdb-taxonomy-and-index-databases.png){fig-alt="Screenshots of papers on the GTDB bacterial taxonomy and on correcting index databases for metagenomic studies"}
+
+::: notes
+
+**What to say.**
+- **Results depend on the reference database and on its taxonomy, so a different database can give a different richness and a different list of taxa.**
+- Document the database and version in every analysis, and do not mix results obtained with different ones.
+
+**Idea of the slide.** Two papers side by side as screenshots. One is the GTDB paper (Parks et al. 2018, a standardized bacterial taxonomy based on genome phylogeny). The other is "Correcting index databases improves metagenomic studies" (Meric et al.), with a boxplot that compares, on HMP samples, how much of the data is classified (or a related percentage) for different index databases and taxonomies, and a legend listing the databases with their sizes.
+
+**Teaching cues.** About 1.5 min. Likely question: "Which database should I use?" Answer: it depends on the data type and the question; choose a maintained, genome-based one that matches your study and report your choice. Transition: the references.
+
+:::
+
+## References
+
+::: {#refs}
+:::
+
+::: notes
+
+**What to say.** Nothing needs to be presented. If the list looks short, it contains only the cited works.
+
+**Idea of the slide.** The automatically generated reference list for the works cited in the deck (here Cassol et al. 2025). Other figures are credited on their own slides.
+
+**Teaching cues.** About 10 s. Move on to the next slide.
+
+:::
+
+## 
+
+```{r}
+#| label: show_ss
+#| fig-width: 15
+#| fig-height: 15
+#| out-height: "520px"
+#| fig-alt: "Screenshot of the abstract of a PubMed Central article on the microbiota-gut-brain axis and medication response"
+
+live_screenshot("https://pmc.ncbi.nlm.nih.gov/articles/PMC7968621/", name = "pmc-ncbi-nlm-nih-gov-articles-pmc7968621-aeae40", cliprect = c(0, 500, 1100, 800))
+```
+
+::: notes
+
+**What to say.**
+- It is a pointer to a real study where alpha diversity is used as an outcome, relevant for the ADHD example in the demo (host condition, medication and diversity).
+- If the screenshot shows a placeholder instead, just say which paper it is.
+
+**Heads-up for the teacher:** this slide comes after the References slide in the deck, which is an odd place. Treat it as an extra pointer to the literature.
+
+**Idea of the slide.** A screenshot of the abstract of a paper on the microbiota-gut-brain axis in mental health and the response to medication (PubMed Central article PMC7968621, International Journal of Neuropsychopharmacology). The screenshot is taken live from the web, with a cached copy as fallback. As far as the abstract is visible, it is about patients with depression and anxiety followed over time and reports an association between psychiatric medication, especially antipsychotics, and lower microbiome alpha diversity. Do not rely on details beyond what you can read on the screen.
+
+**Teaching cues.** About 1 min. The page is not meant to be read. Transition: the last slide returns to beta diversity.
+
+:::
+
+## Beta diversity revisited
+
+![](figures/pcoa-bray-curtis-vs-pca-aitchison.png){fig-alt="Ordination plots: PCoA with Bray-Curtis distance preserving distances, and PCA with Aitchison distance capturing largest variation"}
+
+::: notes
+
+**What to say.**
+- **Alpha diversity describes one sample; beta diversity describes the differences between samples**, and is visualized by ordination.
+- Different distance measures and ordination methods give different pictures of the same data; that is the topic of the next part. Stay general, since this is only a preview.
+
+**Idea of the slide.** A preview of the next section. Two ordination plots of the same kind of data (from the study cited at the bottom of the figure): on the left a PCoA based on Bray-Curtis distance, labelled "Preserves distances"; on the right a PCA based on Aitchison distance, labelled "Captures largest variation". Points are samples, coloured by dominant genus. After alpha diversity (within a sample) we now look at beta diversity (between samples).
+
+**Teaching cues.** About 2 min, last slide of this deck. Summarize the take-home of the alpha diversity part (richness, dominance, Shannon, Faith: use complementary indices) and ask for questions.
+
+:::

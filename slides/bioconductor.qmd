@@ -1,0 +1,667 @@
+---
+title: Bioconductor
+subtitle: Open-source software for bioinformatics
+title-slide-attributes:
+  data-notes: "**Idea of the deck:** a short, non-technical introduction to Bioconductor as the open-source, community-driven project behind the tools used in this course. It covers what Bioconductor is, how its community and software work, why open collaboration matters in science, and how the microbiome ecosystem (mia and friends) and the OMA book fit in. **Timing:** the whole deck takes about 20 min; there are no exercises. **Prerequisites:** none; students only need to know that R is a programming language for data analysis. **Heads-up for the teacher:** several plots and screenshots (package counts, downloads, the conference web site) are fetched live at render time and use a cached copy if the network is unavailable, so numbers may differ slightly from what the notes say. **Teaching cues:** about 1 min here; welcome the students, say what they will learn, and move on to the first slide."
+execute:
+  echo: false
+  warning: false
+  message: false
+---
+
+```{r}
+#| label: slide
+#| include: false
+source("../R/live.R")
+```
+
+## Bioconductor
+
+::: columns
+::: {.column width="55%"}
+-   Community-driven, global open-source project
+-   Started in 2001 from genomics
+-   High impact across bioinformatics
+:::
+
+::: {.column .no-round width="45%"}
+<br><br>
+![](figures/bioconductor_logo_rgb.jpg){fig-alt="Bioconductor logo."}
+:::
+:::
+
+::: {.notes}
+
+**What to say.**
+
+- **Bioconductor is a project for developing software in bioinformatics, run by a global community.**
+- It started in 2001 for genomics (microarray and sequencing analysis) and has since spread to proteomics, single-cell, metabolomics and microbiome data.
+- Impact: over 1.5 million distinct IP addresses download Bioconductor software per year.
+
+**Idea of the slide.** The one-slide definition of Bioconductor. Three bullets on the left: it is a community-driven, global open-source project; it started in 2001 from genomics; it has high impact across bioinformatics. The Bioconductor logo is on the right.
+
+**Teaching cues.** About 1-2 min; keep it short. Likely question: "How is Bioconductor different from CRAN?" **Bioconductor focuses on bioinformatics, has strict review, shared data structures and coordinated twice-yearly releases.** Transition: "Bioconductor is more than software, so let us look at the community."
+
+:::
+
+## Community is the key
+
+-   Training programs & workshops
+-   Community support
+-   Conferences
+
+```{r}
+#| label: show_ss
+#| fig-alt: "Screenshot of the EuroBioC2026 conference web site."
+#| fig-width: 6
+#| fig-height: 4
+#| fig-align: right
+
+live_screenshot("https://eurobioc2026.bioconductor.org/", name = "eurobioc2026-bioconductor-org")
+```
+
+::: {.notes}
+
+**What to say.**
+
+- **Bioconductor is more than software: it is a worldwide community of bioinformaticians, both users and developers.**
+- The European Bioconductor conference is organised this year in Turku, Finland. Encourage students to join the community, attend, and ask questions on the support channels.
+
+**Idea of the slide.** It shows that the community is what makes Bioconductor work. Three bullets name its pillars: training programs and workshops, community support (support site and Slack), and conferences. The screenshot at the right is the web site of the EuroBioC2026 conference, fetched live when the deck is rendered (with a cached copy as fallback).
+
+**Teaching cues.** About 1 min. Transition: "Now the software side of Bioconductor."
+
+:::
+
+## Software
+
+-   \~2,300 R packages
+-   Review, testing, documentation
+
+```{r}
+#| label: bioc_packages
+#| eval: true
+
+# Get packages and info based on their BiocViews
+pkgs <- live_bioc_pkg_list()
+#
+pkgs[["SE"]] <- sapply(pkgs$Depends, function(x) any(grepl("summarizedexperiment", x, ignore.case = TRUE)) )
+fields <- sapply(pkgs$biocViews, function(x){
+    field <- "Other"
+    if( any(grepl("genomic|genetic|gene|genom|DNA", x, ignore.case = TRUE)) ){
+        field <- "Genomics"
+    }
+    if( any(grepl("proteomics|protein", x, ignore.case = TRUE)) ){
+        field <- "Proteomics"
+    }
+    if( any(grepl("metabolomics|metabolome|metabolite|Lipidom|massspectro", x, ignore.case = TRUE)) ){
+        field <- "Metabolomics"
+    }
+    if( any(grepl("transcripto|RNA-seq|RNA", x, ignore.case = TRUE)) ){
+        field <- "Transcriptomics"
+    }
+    if( any(grepl("immuno", x, ignore.case = TRUE)) ){
+        field <- "Immunology"
+    }
+    if( any(grepl("cytom", x, ignore.case = TRUE)) ){
+        field <- "Cytometrics"
+    }
+    if( any(grepl("microarray|chip", x, ignore.case = TRUE)) ){
+        field <- "Microarray"
+    }
+    if( any(grepl("single-cell|singlecell", x, ignore.case = TRUE)) ){
+        field <- "Single-cell"
+    }
+    if( any(grepl("metagenom|microbiome|16S|microbiota|amplicon|shotgun|microb|metatranscript|metametabolo|metaproteo", x, ignore.case = TRUE)) ){
+        field <- "Microbiome"
+    }
+    return(field)
+})
+pkgs[["Field"]] <- fields
+pkgs[pkgs[["Package"]] %in% c("mia", "miaViz", "miaSim", "iSEEtree", "HoloFoodR", "MGnifyR"), "Field"] <- "Microbiome"
+# Get download stats 
+df <- live_bioc_download_stats()
+# Subset to include only packages which BiocView we have
+df <- df[df$Package %in% pkgs$Package, ]
+# submitted <- BiocPkgTools::firstInBioc(df)
+# df <- df[df$Package %in% pkgs$Package, ] # Take into account only current packages
+pkgs <- pkgs[, c("Package", "SE", "Field")]
+# Get table that shows which package is available in each date
+dates <- df$Date |> unique()
+dates <- dates[ dates < lubridate::floor_date(Sys.time(), "month") ]
+available <- lapply(dates, function(date){
+    temp <- df[df[["Date"]] == date, ]
+    temp <- temp[match(unique(df$Package), temp$Package), ]
+    temp <- temp[["Nb_of_distinct_IPs"]] > 0 | temp[["Nb_of_downloads"]] > 0
+    temp[is.na(temp)] <- FALSE
+    temp <- as.numeric(temp)
+    return(temp)
+})
+available <- do.call(cbind, available) |> as.data.frame()
+rownames(available) <- unique(df$Package)
+colnames(available) <- dates
+#
+ind <- pkgs[match(unique(df$Package), pkgs$Package), "Field"][[1]]
+pkgs_date <- rowsum(available, group = ind)
+# Put into long format
+library(tidyverse)
+pkgs_date <- pkgs_date %>%
+    rownames_to_column("Field") %>%
+    pivot_longer(
+        cols = colnames(pkgs_date)[ !colnames(pkgs_date) %in% c("Field")], 
+        names_to = "Date",
+        values_to = "N"
+    )
+pkgs_date[["Date"]] <- as.Date(pkgs_date[["Date"]])
+
+# Create a plot that shows number of package through date
+p1 <- ggplot(pkgs_date, aes(x = Date, y = N, fill = Field)) +
+    geom_area() + theme_classic() + scale_fill_brewer(palette = "Paired") +
+    labs(x = "Year", y = "Number of packages") +
+    scale_x_date(
+        expand = c(0, 0),
+        limits = c(min(pkgs_date[["Date"]]), max(pkgs_date[["Date"]]))
+    ) +
+    scale_y_continuous(expand = c(0, 0)) +
+    theme_classic(base_size = 18)
+```
+
+```{r}
+#| label: number_of_users
+#| fig-width: 10
+#| fig-height: 5
+#| fig-alt: "Two plots. Left: stacked area chart of the number of Bioconductor packages over time by field. Right: bar chart of yearly package downloads from distinct IPs, growing over the years."
+
+library(BiocPkgTools)
+library(ggplot2)
+library(scales)
+library(patchwork)
+
+df <-live_bioc_download_stats()
+df <- df[df$Package == "mia", ]
+
+years <- firstInBioc(df)[["Year"]]:as.integer(format(Sys.Date(), "%Y"))
+
+years <- 2009:as.integer(format(Sys.Date(), "%Y"))
+
+base_url <- "https://bioconductor.org/packages/stats/bioc"
+all_data <- list()
+
+for (yr in years) {
+    url <- sprintf("%s/bioc_%d_stats.tab", base_url, yr)
+    # try downloading safely
+    try({
+        df <- live_read_delim(url)
+        df$Year <- yr
+        all_data[[as.character(yr)]] <- df
+    }, silent=TRUE)
+}
+
+all_data <- do.call(rbind, all_data)
+df <- all_data[all_data[["Month"]] == "all", ]
+
+df[["date"]] <- as.Date(paste0(df[["Year"]], "-01-01"))
+
+p2 <- ggplot(df, aes(x = date, y = Nb_of_distinct_IPs)) +
+    geom_col(fill = "gray", colour = "black") +
+    scale_y_continuous(
+        labels = label_number(scale_cut = cut_si("")),
+        expand = c(0, 0)
+    ) +
+    scale_x_date(
+        expand = c(0, 0),
+        limits = c(min(df[["date"]]), max(df[["date"]]))
+    ) +
+    labs(
+        x = NULL,
+        y = "Number of downloads from distinct IPs",
+    ) +
+    theme_classic(base_size = 18) 
+
+p1 + p2
+```
+
+::: {.notes}
+
+**What to say.**
+
+- **Popularity has grown:** more packages and more users every year.
+- **There is a broad range of fields; microbiome is rather small, but steadily rising with about 50 packages.**
+- **Over 2,300 R packages.** Bioconductor is not limited to R, but R is the main language; there is activity in Python and Julia too.
+- **What is special about Bioconductor is its strict requirements, which ensure high quality.** On submission, packages are reviewed (is it novel, relevant, does it work, is the documentation sufficient). Tests run automatically every day. Software must be accessible, so documentation must be good.
+
+**Idea of the slide.** It presents the size and growth of the software collection. Two bullets: about 2,300 R packages, and review, testing and documentation. The code (hidden in the slides) downloads the package list and the download statistics of Bioconductor, assigns every package to a field using its BiocViews keywords (genomics, proteomics, metabolomics, transcriptomics, single-cell, microbiome, and so on), and draws two plots side by side. **Left:** a stacked area chart, x axis the year, y axis the number of packages, one colour per field; it grows steadily over time. **Right:** a bar chart, one grey bar per year, of the number of downloads from distinct IP addresses; it grows over the years.
+
+**Teaching cues.** About 3 min. The plots are computed live, so numbers may differ slightly from the bullets. Likely question: "Is it only R?" Mostly, with growing activity in Python and Julia. Transition: "How does the collaboration work?"
+
+:::
+
+## Collaborative development
+
+- software & data repository
+- tutorials & documentation
+- community support
+- 50,000+ citations in PubMed
+
+::: {.notes}
+
+**What to say.**
+
+- **Bioconductor is a software and data repository, tutorials and documentation, and community support, all in one.**
+- The citation count is as stated on the slide; say "more than" and do not quote it as exact.
+
+**Idea of the slide.** A list of what the Bioconductor project provides in one place: a software and data repository, tutorials and documentation, community support, and a citation record of 50,000+ citations in PubMed.
+
+**Teaching cues.** About 1 min. Transition: "Why does open collaboration work? A look at history."
+
+:::
+
+## Collaborative development
+
+![](figures/history-of-open-science.png){fig-alt="Quote from The Invention of Science by David Wootton about modern science being a critical community that assesses discoveries and replicates results, with the cover of the Alchemy and algorithms conference on the history of open science and an engraving of alchemists at work."}
+
+::: {.notes}
+
+**What to say.**
+
+- **What makes science modern is a critical community that can assess discoveries and replicate the results.**
+- The alchemists did experiments, but kept their methods secret, so there was no open critical community. This is the contrast.
+- **Message: open sharing is the basis of science,** and open-source software is how this applies to data analysis.
+
+**Idea of the slide.** A figure from the history-of-open-science talk by Lahti and colleagues. It combines: a quote from David Wootton's *The Invention of Science* saying that what marks out modern science is a critical community that can assess discoveries and replicate results, rather than the experiments themselves; the cover of the "Alchemy and algorithms" conference on the history of open science; and an engraving of alchemists at work.
+
+**Teaching cues.** About 2 min. Ask: "Can you reproduce an analysis that you cannot see the code of?" Transition: "How do the programming languages compare in terms of openness?"
+
+:::
+
+## Cultures of open collaboration
+
+![](figures/programming-language-rankings.png){fig-alt="RedMonk Q3 2018 programming language rankings: scatter plot of popularity on GitHub against popularity on Stack Overflow, with R circled near the top right and SAS circled near the bottom."}
+
+::: {.notes}
+
+**What to say.**
+
+- **Open languages gather big communities: R is active on both GitHub and Stack Overflow, closed commercial tools such as SAS are not.**
+- **The data are from 2018, so present it as an illustration of the point, not as a current ranking.**
+
+**Idea of the slide.** The RedMonk programming-language ranking from Q3 2018. It is a scatter plot: popularity on GitHub (one axis) against popularity on Stack Overflow (the other axis), with each language as a label. R is circled near the top right (popular on both), and SAS is circled near the bottom (little open activity).
+
+**Teaching cues.** About 1 min. Transition: "What does this mean for research?"
+
+:::
+
+## Benefits of open collaboration
+
+Science is a community effort:
+
+-   Quality
+-   Impact
+
+::: {.notes}
+
+**What to say.**
+
+- **Quality:** many eyes find errors, review improves code and methods, and others can reproduce results.
+- **Impact:** open tools are reused and cited, so work done once benefits many.
+
+**Idea of the slide.** The benefits of open collaboration. The statement "Science is a community effort" is followed by two bullets: quality and impact.
+
+**Teaching cues.** About 1 min. Ask students for examples from their own work. Transition: "Microbiome research already has several open ecosystems."
+
+:::
+
+
+## Open (microbiome) data science ecosystems
+
+![](figures/mothur-qiime2-anvio-tools.png){fig-alt="Web page screenshots of the open microbiome analysis ecosystems mothur, QIIME 2 and anvi'o, with the Bioconductor logo."}
+
+::: {.notes}
+
+**What to say.**
+
+- **There are several open ecosystems: mothur, QIIME 2, anvi'o and Bioconductor.** They differ in languages and interfaces, but they all share the open, community-driven approach.
+- This course focuses on the Bioconductor/R ecosystem.
+
+**Idea of the slide.** A collage of web pages of the open microbiome analysis ecosystems: mothur, QIIME 2 ("a next-generation microbiome bioinformatics platform that is extensible, open source and community developed"), anvi'o (the PeerJ paper "Anvi'o: an advanced analysis and visualization platform for 'omics data" and an "Anvi'o in a nutshell" figure), and the Bioconductor logo.
+
+**Teaching cues.** About 1 min. Likely question: "Which one should I use?" It depends on the task and on the language you prefer; many projects combine tools. Transition: "Back to the R/Bioconductor community."
+
+:::
+
+## R/Bioc community
+
+::: columns
+::: {.column width="45%"}
+Bioconductor conferences:
+
+-   North America
+-   Asia
+-   Europe
+-   (Africa)
+-   (South America)
+:::
+
+::: {.column width="55%"}
+![](figures/bioconductor-community-map.png){fig-alt="Bioconductor conference"}
+:::
+:::
+
+::: {.notes}
+
+**What to say.**
+
+- **Bioconductor conferences take place on several continents; the community is global.**
+- Africa and South America are in parentheses on the slide because the community there is growing.
+- The map shows the worldwide spread; read it as "dense in North America, Europe and East Asia, present everywhere".
+
+**Idea of the slide.** The geography of the community. The left column lists Bioconductor conferences by region: North America, Asia, Europe, and in parentheses Africa and South America. The right picture is a world map covered with orange-red dots, densest in Europe, eastern North America and East Asia, but with dots on every continent, including Africa and South America.
+
+**Teaching cues.** About 1 min. **Heads-up for the teacher:** the image has no legend of what a dot represents, so describe it only as the spread of the community. Transition: "Now the microbiome part of Bioconductor."
+
+:::
+
+## Microbiome Analysis (`r BiocStyle::Biocpkg("mia")`)
+
+```{r}
+#| label: mia_stats
+#| eval: true
+
+library(BiocPkgTools)
+
+perc <- live_bioc_pkg_rank("mia")
+perc <- paste0(perc, "%")
+
+df <-live_bioc_download_stats()
+df <- df[df$Package == "mia", ]
+
+years <- firstInBioc(df)[["Year"]]:as.integer(format(Sys.Date(), "%Y"))
+
+base_url <- "https://bioconductor.org/packages/stats/bioc/mia"
+all_data <- list()
+
+for (yr in years) {
+    url <- sprintf("%s/mia_%d_stats.tab", base_url, yr)
+    # try downloading safely
+    try({
+        df <- live_read_delim(url)
+        df$Year <- yr
+        all_data[[as.character(yr)]] <- df
+    }, silent=TRUE)
+}
+
+all_data <- do.call(rbind, all_data)
+df <- all_data[all_data[["Month"]] == "all", ]
+
+last_year <- sort(df[["Year"]])[ which(sort(df[["Year"]]) == as.integer(format(Sys.Date(), "%Y")))-1 ]
+
+num_downloads <- df[df[["Year"]] == last_year, "Nb_of_distinct_IPs"]
+num_downloads <- floor(num_downloads / 1000) * 1000
+
+num_downloads <- paste0(format(num_downloads, big.mark = ","))
+```
+
+-   Microbiome data science ecosystem
+-   "Downstream", statistical analysis
+-   \> `r if(exists("num_downloads")) num_downloads else "*ERROR*"` yearly downloads from distinct IPs (top `r if(exists("perc")) perc else "*ERROR*"` in Bioconductor)
+
+::: {style="text-align: right;"}
+<img src="figures/BioconductorSticker1.png" alt="Bioconductor sticker" width="160" style="margin-left: 10px;"/> <img src="figures/mia_logo.png" alt="mia logo" width="160"/>
+:::
+
+::: {.notes}
+
+**What to say.**
+
+- **Within Bioconductor we have developed a microbiome data science ecosystem.**
+- **It is for "downstream" statistical analysis,** the steps after sequence processing and taxonomy assignment.
+- **It is aligned with and tightly linked to the broader Bioconductor ecosystem.**
+- Read the actual numbers from the slide.
+
+**Idea of the slide.** It introduces `mia` (Microbiome Analysis), the core package of the microbiome ecosystem. The code (hidden) fetches live the download statistics and the rank of mia among Bioconductor packages. The third bullet then shows "more than N yearly downloads from distinct IPs (top X% in Bioconductor)", where N is the rounded number from last year and X is the rank percentile, both computed at render time. The Bioconductor sticker and the mia logo are on the right.
+
+**Teaching cues.** About 2 min. If an "ERROR" text appears in the third bullet, the data could not be fetched and the cache was missing; re-render before class. Transition: "The ecosystem is described in a book."
+
+:::
+
+## {.center}
+
+[![](figures/oma_publication.png){fig-alt="bioRxiv preprint page: Orchestrating Microbiome Analysis with Bioconductor."}](https://www.biorxiv.org/content/10.1101/2025.10.29.685036v1)
+
+::: {.notes}
+
+**What to say.** **The OMA book is described in a preprint.** It is the main learning resource of this course.
+
+**Idea of the slide.** A clickable screenshot of the bioRxiv preprint page "Orchestrating Microbiome Analysis with Bioconductor". Clicking it opens the preprint.
+
+**Teaching cues.** About 30 s. Transition: "How does the ecosystem relate to others?"
+
+:::
+
+## Related ecosystems
+
+```{r}
+#| label: microbiome_bioconductor
+#| fig-alt: "Timeline of data containers: phyloseq 2012, SummarizedExperiment 2015, SingleCellExperiment 2017, TreeSummarizedExperiment 2019, and an arrow for OMA (Borman et al., 2025) from 2021 to 2025."
+#| fig-width: 13
+#| fig-height: 5.5
+
+library(ggplot2)
+library(ggrepel)
+
+# Timeline data
+timeline_data <- data.frame(
+    year = c(2012, 2015, 2017, 2019),
+    event = c(
+        "phyloseq\nMcMurdie and Holmes, 2013",
+        "SummarizedExperiment\nHuber et al., 2015",
+        "SingleCellExperiment\nAmezquita et al., 2020", 
+        "TreeSummarizedExperiment\nHuang et al., 2021"
+    )
+)
+
+# Create a single polygon for the entire arrow (rectangle + arrowhead)
+arrow_data <- data.frame(
+    x = c(2021, 2024.5, 2024.5, 2025, 2024.5, 2024.5, 2021),
+    y = c(-0.14, -0.14, -0.16, -0.10, -0.04, -0.06, -0.06)
+)
+
+ggplot(timeline_data, aes(x = year, y = 0)) +
+    # Base timeline
+    annotate(
+        "segment", x = 2011, xend = 2025, y = 0, yend = 0,
+        arrow = arrow(length = unit(0.4, "cm"), type = "closed"),
+        linewidth = 1.5, color = "gray40"
+        ) +
+    
+    # Timeline points and segments
+    geom_point(size = 5, color = "#2C3E50") +
+    
+    # Repelled labels
+    geom_label_repel(
+        aes(
+          label = event),
+          direction = "y",
+          nudge_y = 0.02,
+          box.padding = 0.4,
+          point.padding = 0.5,
+          size = 5,
+          fontface = "bold",
+          color = "#34495E",
+          segment.color = "gray60"
+        ) +
+    
+    # mia: draw arrow-box from 2021 to 2025
+    geom_polygon(
+        data = arrow_data,
+        mapping = aes(x = x, y = y),
+        fill = "white", color = "black", linewidth = 0.8
+        ) +
+    annotate(
+        "text", x = 2022.75, y = -0.10,
+        label = "OMA\n(Borman et al., 2025)",
+        size = 5, fontface = "bold", color = "black", lineheight = 1.1
+        ) +
+    
+    # Final theming
+    scale_x_continuous(
+        breaks = c(timeline_data$year, 2021, 2025),
+        limits = c(2010, 2025)
+        ) +
+    scale_y_continuous(limits = c(-0.25, 0.3)) +
+    theme_minimal(base_size = 15) +
+    theme(
+        axis.title = element_blank(),
+        axis.text.y = element_blank(),
+        axis.text.x = element_text(size = 16),
+        axis.ticks = element_blank(),
+        panel.grid = element_blank(),
+        legend.position = "none",
+        plot.title = element_text(face = "bold", size = 16, hjust = 0.5)
+    )
+```
+
+::: {.notes}
+
+**What to say.**
+
+- **One of the first widely adopted containers in microbiome research was phyloseq,** designed for 16S amplicon data. It has limitations, in particular for linking multiple experiments and for interoperability with other Bioconductor tools.
+- **SummarizedExperiment (SE) was introduced as a general-purpose container for biological data and is the most widely used format in Bioconductor.** It has been extended to specialised formats: SingleCellExperiment for single-cell data and TreeSummarizedExperiment (TreeSE), tailored for microbiome data.
+- **Message: the microbiome tools build on the general-purpose Bioconductor containers.**
+
+**Idea of the slide.** A timeline of data containers. A horizontal arrow runs from 2011 to 2025; dots with labels mark phyloseq (2012; McMurdie and Holmes, 2013), SummarizedExperiment (2015; Huber et al., 2015), SingleCellExperiment (2017; Amezquita et al., 2020) and TreeSummarizedExperiment (2019; Huang et al., 2021). Below, a white arrow-shaped box from 2021 to 2025 is labelled "OMA (Borman et al., 2025)".
+
+**Teaching cues.** About 2 min. Transition: "What do we gain from the shared framework?"
+
+:::
+
+## Benefits of a shared data framework
+
+1.  Tightly linked with broader Bioconductor ecosystem
+2.  Improved scalability
+3.  Improved multi-table integration
+
+::: {.notes}
+
+**What to say.**
+
+1. **Tight link with the broader ecosystem.** We use the same data format as the rest of Bioconductor. Some of you might know phyloseq: it was designed specifically for 16S data and is not supported outside its own ecosystem. Microbiome data science is today more than sequencing data, it links fields from metabolomics to genomics, and the same format lets us use methods from different fields.
+2. **Improved scalability.** The ecosystem is faster and more memory-efficient than phyloseq and its more efficient alternative speedyseq. It is no longer uncommon to have tens of thousands of samples and features, so efficient software is needed.
+3. **Improved multi-table integration.** Multiple tables can be linked together, which supports multi-omics integration and the management of complex datasets.
+
+**Idea of the slide.** Three numbered benefits of a shared data framework.
+
+**Teaching cues.** About 2 min. Likely question: "Can I still use my phyloseq data?" Yes, objects can be converted. Transition: "Which tools are in the ecosystem?"
+
+:::
+
+## Community-driven ecosystem of tools {.smaller}
+
+::::: columns
+::: {.column width="70%"}
+-   `r BiocStyle::Biocpkg("mia")` (Data analysis)
+-   `r BiocStyle::Biocpkg("miaViz")` (Visualization)
+-   `r BiocStyle::Biocpkg("miaSim")` (Simulation)
+-   [miaTime](https://github.com/microbiome/miaTime) (Time series analysis)
+-   `r BiocStyle::Biocpkg("miaDash")` (Graphical user interface)
+-   `r BiocStyle::Biocpkg("iSEEtree")` (Interactive visualization)
+-   [Expanded by independent developers](https://microbiome.github.io/OMA/docs/devel/pages/miaverse.html#sec-packages)
+:::
+
+::: {.column .sticker-grid width="30%"}
+![](https://raw.githubusercontent.com/microbiome/mia/refs/heads/devel/man/figures/mia_logo.png){fig-alt="mia logo." width="20%"} ![](https://raw.githubusercontent.com/EBI-Metagenomics/MGnifyR/refs/heads/devel/man/figures/mgnifyr_logo.png){fig-alt="MGnifyR logo." width="20%"} ![](https://raw.githubusercontent.com/EBI-Metagenomics/HoloFoodR/refs/heads/devel/man/figures/holofoodr_logo.png){fig-alt="HoloFoodR logo." width="20%"} ![](https://raw.githubusercontent.com/Bioconductor/BiocStickers/refs/heads/devel/iSEE/iSEE.png){fig-alt="iSEE logo." width="20%"} ![](https://raw.githubusercontent.com/Bioconductor/BiocStickers/refs/heads/devel/MultiAssayExperiment/MultiAssayExperiment.png){fig-alt="MAE logo." width="20%"} ![](https://raw.githubusercontent.com/Bioconductor/BiocStickers/refs/heads/devel/SummarizedExperiment/SummarizedExperiment.png){fig-alt="SE logo." width="20%"} ![](https://raw.githubusercontent.com/Bioconductor/BiocStickers/refs/heads/devel/SingleCellExperiment/SingleCellExperiment.png){fig-alt="SCE logo." width="20%"} ![](https://raw.githubusercontent.com/Bioconductor/BiocStickers/refs/heads/devel/scater/scater.png){fig-alt="scater logo." width="20%"} ![](https://pbs.twimg.com/media/FDNU5KgWYAcnU8w.jpg){fig-alt="benchdamic logo." width="20%"} ![](https://netcomi.de/logo.png){fig-alt="netcomi logo." width="20%"} ![](https://raw.githubusercontent.com/statdivlab/radEmu/refs/heads/main/man/figures/logo.png){fig-alt="radEmu logo." width="20%"} ![](https://mikelove.github.io/assets/DESeq2.png){fig-alt="DESeq2 logo." width="20%"} ![](https://avatars.githubusercontent.com/u/18152373?s=280&v=4){fig-alt="Biobakery logo." width="20%"} ![](https://raw.githubusercontent.com/thomazbastiaanssen/anansi/refs/heads/devel/man/figures/anansi_hex.png){fig-alt="anansi logo." width="20%"}
+:::
+:::::
+
+::: {.notes}
+
+**What to say.**
+
+- **The ecosystem is developed by the community. mia provides the basic operations of microbiome data analysis, and miaViz the methods for visualisation.**
+- **Independent developers have started to support the ecosystem** with their own packages built on the same containers.
+
+**Idea of the slide.** A list of the main packages and a grid of logos. List: mia (data analysis), miaViz (visualisation), miaSim (simulation), miaTime (time series analysis), miaDash (graphical user interface), iSEEtree (interactive visualisation), and a link to packages expanded by independent developers (the miaverse page of the OMA book). On the right is a grid of hex logos of some of the packages in the ecosystem (mia, MGnifyR, HoloFoodR, iSEE, MultiAssayExperiment, SummarizedExperiment, SingleCellExperiment, scater, and tools of independent developers such as benchdamic, NetCoMi, radEmu, DESeq2, biobakery and anansi). The slide uses smaller text.
+
+**Teaching cues.** About 2 min. Do not name every logo. Transition: "To collect best practices there is an online book."
+
+:::
+
+## Orchestrating Microbiome Analysis with Bioconductor
+
+-   Resources and tutorials for microbiome analysis
+-   Community-built best practices
+-   Open to contributions!
+
+::: callout-tip
+## Go to the Orchestrating Microbiome Analysis (OMA) online book
+
+[microbiome.github.io/OMA](https://microbiome.github.io/OMA/docs/devel/){preview-link="true"}
+:::
+
+::: {.notes}
+
+**What to say.**
+
+- **To support users and to collect best practices, there is an online book.** It is the resource students will keep coming back to.
+- Contributions are welcome.
+
+**Idea of the slide.** The OMA book, "Orchestrating Microbiome Analysis with Bioconductor". Bullets: resources and tutorials for microbiome analysis, community-built best practices, open to contributions. A tip box links the book (the link opens in a preview within the slides).
+
+**Teaching cues.** About 1 min. Open the link in the preview if you want to show it. Transition: "For the statistics foundation, here is some reading."
+
+:::
+
+## Recommended reading
+
+::: columns
+::: {.column width="55%"}
+**Modern Statistics for Modern Biology**
+
+Susan Holmes & Wolfgang Huber<br>
+Cambridge University Press, 2019
+
+[huber.embl.de/msmb](https://www.huber.embl.de/msmb/)
+:::
+
+::: {.column width="45%"}
+![](figures/modern-statistics-book-chapters.png){fig-alt="Modern Statistics for Modern Biology book cover"}
+:::
+:::
+
+::: {.notes}
+
+**What to say.** Optional reading for those who want the statistical foundations behind the methods of the course.
+
+**Idea of the slide.** A book recommendation: *Modern Statistics for Modern Biology* by Susan Holmes and Wolfgang Huber (Cambridge University Press, 2019), with a link to the free online version and a picture of the cover and chapters.
+
+**Teaching cues.** About 30 s. Transition: "On to the next session."
+
+:::
+
+## Next: Data containers
+
+::: cta
+[Data containers →](data-containers.html){target="_blank"}
+:::
+
+::: {.notes}
+
+**What to say.** The next session is on data containers, the SummarizedExperiment family introduced on the timeline.
+
+**Idea of the slide.** A call-to-action button linking to the next deck, "Data containers", which opens in a new tab.
+
+**Teaching cues.** About 30 s. Ask whether there are questions before moving on.
+
+:::
+
+## References
+
+::: {.notes}
+
+**What to say.** Nothing to present; this is the end of the deck.
+
+**Idea of the slide.** The reference list for the citations in the slides.
+
+**Teaching cues.** Use the time for questions.
+
+:::

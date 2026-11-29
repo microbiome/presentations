@@ -1,0 +1,69 @@
+---
+title: Machine learning (ML)
+title-slide-attributes:
+  data-notes: "Title slide (~30 s). Heads-up for the teacher: **this deck is an unfinished skeleton**. It has five slides that are empty or only contain headings (an empty first slide, Demonstration, an empty code slide, Exercises and References), with no content of its own. The notes below therefore describe what is on each slide (nothing) and offer suggested talking points that rely only on general machine learning knowledge, so that the teacher can give a short introduction of about 10 minutes without slide support. Learning goal: students understand the idea of supervised prediction from abundance profiles and the importance of honest evaluation. Next: the empty first slide."
+---
+
+##
+
+::: {.notes}
+
+**Idea of the slide.** The slide has no title and no content; it is a placeholder for the introduction to machine learning (ML).
+
+**What to say (suggested).** Explain what machine learning means in microbiome analysis: **learning to predict a label or a value from abundance profiles**, for example disease status from a gut microbiome, or age from composition. The abundance table gives the features (taxa or functions) and the sample metadata gives the outcome. Then explain the **train/test idea**: the model is fitted on a training set and judged on samples it has never seen; a model evaluated on its own training data looks far better than it really is (overfitting). Mention cross-validation as the way to use small data sets efficiently.
+
+**Typical pitfalls to mention.** Information leakage (for example transforming or selecting features using all samples before splitting; repeated samples from the same person split between training and test sets); batch or study effects that the model can learn instead of biology; many more features than samples; compositional data.
+
+**Teaching cues (~1 min of the planned time; the suggested content needs 5 to 8 min).** Be explicit with students that this deck currently has no content of its own. Ask for examples of prediction tasks they would like to do. Next: demonstration.
+
+:::
+
+## Demonstration
+
+::: notes
+
+**Idea of the slide.** A divider with the title Demonstration and no further content. No demonstration material exists yet.
+
+**What to say (suggested).** If you teach this, prepare your own example: for instance a classifier (for example a random forest or a regularised regression) trained on a small microbiome data set with a held-out test set. Show the steps: split the samples, train, predict on the test set, report accuracy or AUC and look at which features matter most. Say that feature importance shows what the model uses, not what causes the outcome.
+
+**Teaching cues (~10 min).** Prepare and test the example beforehand, since the slide offers no code. Next: the empty code slide.
+
+:::
+
+## {auto-animate="true"}
+
+```r
+
+```
+
+::: notes
+
+**What to say.** Nothing; skip it if you are in a live session, or use it to type or paste the code of your own example into the presentation.
+
+**Teaching cues (~0-2 min).** Next: exercises.
+
+**Idea of the slide.** An empty, untitled code slide (an empty R code block, set up for a step-by-step auto-animate code walk-through). It currently shows nothing.
+
+:::
+
+## Exercises
+
+::: notes
+
+**Idea of the slide.** A divider with the title Exercises and no content: no exercises are listed.
+
+**What to say (suggested).** Prepare or hand out your own task, for example: choose a data set from mia with a binary outcome, train a model with cross-validation and report how well it predicts and which taxa matter. Encourage students to discuss whether the data size and design allow a trustworthy result.
+
+**Teaching cues (~20 min).** Allow time for students to work in pairs, then discuss results. Next: references.
+
+:::
+
+## References
+
+::: notes
+
+**What to say.** Nothing to present. Close and take questions (~2 min).
+
+**Idea of the slide.** The reference slide, which is empty because the deck cites no sources.
+
+:::

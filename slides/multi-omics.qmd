@@ -1,0 +1,737 @@
+---
+title: Multi-omics
+title-slide-attributes:
+  data-notes: "**What to say:** by the end students should know which container to use for multi-omics data and which kind of method answers which question. Title slide, ~1 min. **Idea of the session:** this is the last teaching block of the course (day 4). It shows how to combine several omics layers (here microbiome, metabolites and biomarkers) measured on the same samples, introduces the three families of integration methods (association, ordination, supervised machine learning), and runs one short demo of a cross-association analysis. After the content slides come the exercises and then a short wrap-up of the whole course. **Prerequisites:** the data containers session (TreeSummarizedExperiment, MultiAssayExperiment), the transformation session (CLR) and beta diversity/ordination. **Timing:** about 30 min for the content slides including the demo, then exercises, then the course summary. The example data set throughout is HintikkaXOData from mia: a diet experiment in rats (the colData has a Rat column and a Diet column with four groups: high-fat, high-fat + XOS, low-fat, low-fat + XOS; 10 samples each) with microbiota, metabolites and biomarkers measured for the same 40 samples."
+---
+
+## Multi-omics integration
+
+- Integrate multiple omics layers: microbiome, metabolome, transcriptome, etc.
+- Explore associations and predict outcomes
+- Gain complementary insights that single-omics cannot provide
+
+::: notes
+
+**What to say.** There are three goals: (1) explore associations between layers (which taxa go together with which metabolites), (2) predict an outcome such as disease status using all layers together, and (3) gain complementary insight that no single layer gives. The practical difficulty is that layers differ in size, scale and noise, so we need good containers and suitable methods.
+
+**Teaching cues (~2 min).** Ask the students which layers they work with or plan to measure, and collect a few answers on the board. Transition: before any analysis, how do we store such data in one object?
+
+**Idea of the slide.** A framing slide: it defines what multi-omics means and what we want from it. Multi-omics means several data layers, such as the microbiome, the metabolome or the transcriptome, measured on the same samples or individuals. Each layer is a separate table with its own features and its own statistical quirks.
+
+:::
+
+## Data containers
+
+- `altExp()` slot in `r BiocStyle::Biocpkg("TreeSummarizedExperiment")`
+- `r BiocStyle::Biocpkg("MultiAssayExperiment")`
+
+::: notes
+
+**What to say.** Well-defined containers make multi-omics workflows reproducible and interoperable, and most integration packages expect one of these two objects. The comparison table of assays, altExp and MultiAssay comes later in the deck (the MultiAssayExperiment slide).
+
+**Teaching cues (~1.5 min).** Likely question: which one should I use? Use altExp for alternative views of the same samples (for example agglomerated taxa), and MultiAssayExperiment for genuinely different omics, especially if some samples are missing from some layers. Transition: now the analysis methods.
+
+**Idea of the slide.** A short pointer to the two Bioconductor containers that can hold several omics at once, both introduced in the data containers session. The first is the altExp() slot of a TreeSummarizedExperiment: alternative experiments stored inside the main object. Their features may differ (for example taxa agglomerated to genus level versus the original ASVs) but the samples must be the same. The second is MultiAssayExperiment (MAE), where both features and samples may differ between the experiments and are linked through a sample mapping.
+
+:::
+
+## Methods
+
+- **Association:** detect cross-omics correlations
+- **Ordination:** reduce dimensionality, e.g., **MOFA2**, **Joint-RPCA**
+- **Supervised machine learning:** predict outcomes, e.g., **IntegratedLearner**
+
+::: notes
+
+**What to say.** The families answer different questions: association asks which features are related, ordination asks how the samples are structured across layers, and supervised learning asks how well the layers predict an outcome. Names such as MOFA2 and IntegratedLearner are examples, not an exhaustive list; each is mentioned only briefly and has its own slides.
+
+**Teaching cues (~1.5 min).** No demo here. Transition: start with association.
+
+**Idea of the slide.** A map of the whole session: the available multi-omics methods fall into three families, and the rest of the deck follows this order.
+
+- **Association:** compute cross-omics correlations between features of two layers (for example taxa versus metabolites). This is what the demo shows.
+- **Ordination:** reduce dimensionality of all layers jointly to see sample patterns, for example MOFA2 and Joint-RPCA.
+- **Supervised machine learning:** predict an outcome from the layers, for example IntegratedLearner.
+
+:::
+
+## Cross-association
+
+- CLR + Spearman $\rho$
+
+```{r}
+#| label: heatmap
+#| fig-width: 10
+#| fig-height: 5
+#| fig-alt: "Heatmap of cross-association between microbiota classes and metabolite or biomarker signals, with hierarchical clustering of rows and columns."
+
+library(mia)
+data("HintikkaXOData")
+mae <- HintikkaXOData
+
+mae[[1]] <- agglomerateByPrevalence(mae[[1]], prevalence = 0.2, rank = "Class")
+mae[[1]] <- transformAssay(mae[[1]], method = "rclr")
+
+mat <- getCrossAssociation(
+  mae, assay.type1 = "rclr", experiment2 = 3, 
+  assay.type2 = "signals", mode = "matrix"
+)
+
+library(pheatmap)
+
+pheatmap(mat, fontsize = 12)
+```
+
+::: notes
+
+**What to say.** Do not read single cells; point out the idea: blocks of microbial classes that go together with blocks of biomarkers. A cell is a hypothesis, not a proof of mechanism.
+
+**Heads-up for the teacher:** the slide text says CLR + Spearman, but the code uses rclr (robust CLR, no pseudocount needed) and does not set the method argument, so mia's default is used, which is Kendall's tau (check ?getCrossAssociation). Say it aloud or correct the text.
+
+**Teaching cues (~3 min).** Likely question: do I need multiple testing correction? Yes, when you interpret P values (many pairs are tested); see the OMA chapter. Transition: what exactly is the correlation coefficient?
+
+**Idea of the slide.** The first example of an association analysis: a heatmap of cross-associations between the microbiota and a second omic layer of the HintikkaXOData set. The code is hidden on this slide (it is shown step by step in the demo later). It loads the MultiAssayExperiment, agglomerates the microbiota (experiment 1) to Class level keeping classes with at least 20 percent prevalence, applies the robust CLR (rclr), and then getCrossAssociation compares that rclr assay with the signals assay of experiment 3 (the biomarkers), returning a classes-by-biomarkers matrix. pheatmap draws it.
+
+**How to read the plot.** Rows are microbial classes (labels have a SILVA-style D_2__ prefix), columns are biomarkers (for example liver triglycerides, miRNA levels). Each cell is the correlation coefficient of one class with one biomarker. The colour scale is the pheatmap default: red for positive, blue for negative, pale yellow near zero; the legend runs roughly from -0.3 to 0.3, so these are weak to moderate correlations. Rows and columns are reordered by hierarchical clustering so that similar profiles sit next to each other.
+
+:::
+
+## Pearson correlation
+
+- Measures linear association between two features
+- Spearman correlation = Pearson correlation on ranks
+
+$$
+r = \frac{
+  \underbrace{\sum_{i=1}^{n} (x_i - \bar{x})(y_i - \bar{y})}_{\text{numerator: covariance}}
+}{
+  \underbrace{\sqrt{\sum_{i=1}^{n} (x_i - \bar{x})^2} \;\; \sqrt{\sum_{i=1}^{n} (y_i - \bar{y})^2}}_{\text{denominator: product of standard deviations}}
+}
+$$
+
+::: notes
+
+**What to say.** Spearman correlation is simply Pearson correlation computed on the ranks of the values. It therefore captures any monotonic relationship (not just straight lines) and is less sensitive to outliers. This matters for microbiome data, which are skewed and zero-heavy. Mention that Kendall's tau (the default in getCrossAssociation) is another rank-based option with the same spirit. **Pitfall:** correlation is not causation, and correlations of compositional data can be spurious, which is why we transform first (CLR).
+
+**Teaching cues (~2 min).** Do not dwell on the formula; students know the idea from basic statistics. Transition: computing all pairs can be too many.
+
+**Idea of the slide.** A reminder of what a correlation coefficient is, since the heatmap showed correlations. Pearson's r measures the strength of a linear association between two features, from -1 (perfect negative) through 0 (none) to 1 (perfect positive). The formula is shown with its two parts labelled: the numerator sums the products of deviations from the means (the covariance, up to scaling), and the denominator is the product of the two standard-deviation-like terms, which scales the result so that it always lies between -1 and 1.
+
+:::
+
+## Calculating "targeted" correlations
+
+- Focus on feature pairs with found relationships
+- Avoids computing all pairwise correlations
+- Implemented in [anansi](https://github.com/thomazbastiaanssen/anansi) [@bastiaanssen2023]
+
+➡️ [anansi slides](anansi.html){target="_blank"}
+
+![](https://raw.githubusercontent.com/thomazbastiaanssen/anansi/refs/heads/devel/man/figures/anansi_hex.png){fig-alt="anansi logo" width=10% fig-align="right"}
+
+::: notes
+
+**What to say.** Targeted correlation restricts the analysis to feature pairs where a relationship is known or expected, for example a bacterial enzyme and a metabolite it is known to produce or consume. It is implemented in the anansi package (Bastiaanssen, Quinn and Cryan 2023), which uses prior knowledge about feature relationships to select the pairs. The logo bottom right is the anansi hex sticker.
+
+**Teaching cues (~2 min).** Likely question: where does the prior knowledge come from? From databases that link microbial functions and metabolites; see the anansi documentation. Point to the separate anansi slides via the link on the slide; **heads-up:** that link goes to the older outreach site and may not open, so do not depend on it live. Transition: ordination methods for multi-omics.
+
+**Idea of the slide.** Introduces targeted correlation as an alternative to the all-against-all analysis seen so far. With thousands of taxa and hundreds of metabolites, the number of pairs is huge, which is computationally heavy and produces a heavy multiple-testing burden, so power drops.
+
+:::
+
+## Ordination
+
+_Multi-omics Factor Analysis (MOFA2)_
+
+- Factorizes multi-omics matrix into latent factors
+- Captures shared and data-specific variation across omics
+- Outputs low-dimensional embeddings for samples and features
+
+::: notes
+
+**What to say.** Each factor has weights for the features in each omic layer, so you can see which layer(s) a factor reflects: some factors are shared across omics, others are specific to one layer. The output is a low-dimensional embedding for the samples (factor values) and for the features (weights). Factors can be used for visualization, to colour samples by metadata, or as input for downstream analyses such as testing associations with a phenotype. The reference figure appears later in the deck (the MOFA overview slide).
+
+**Teaching cues (~2 min).** Likely question: how many factors should I use? It is a parameter to choose and check, for example by looking at the variance each factor explains; see the MOFA documentation. Transition: another ordination option designed for compositional data.
+
+**Idea of the slide.** The first of two ordination methods for multi-omics: Multi-omics Factor Analysis (MOFA2). It is an unsupervised method: it does not use sample groups. It factorizes the combined multi-omics data into a small number of latent factors, each of which is a pattern of variation across samples.
+
+:::
+
+## Ordination {.smaller}
+
+_Joint robust PCA (Joint-RPCA)_ [@CordazzoVargas2026]
+
+- Shared sample space across any number of omics, with feature loadings per omic
+- Robust clr and matrix completion handle sparse, compositional data
+- Cross-omic feature covariances for network analysis
+- In mia: `getJointRPCA()`, `addJointRPCA()`
+
+➡️ [Joint-RPCA overview slides](joint-rpca.html){target="_blank"}
+
+::: notes
+
+**What to say.** Joint-RPCA estimates one shared sample space for all omics (one set of sample coordinates) plus separate feature loadings for each omic. It applies the robust CLR and matrix completion: zeros are treated as missing values rather than real zeros, so no pseudocount is needed, which makes it suitable for sparse, compositional data. The cross-omic feature covariances can be used for network analysis. In mia the functions are getJointRPCA() and addJointRPCA(); the latter stores the result in the object.
+
+**Teaching cues (~2.5 min).** There is a separate deck for details, benchmarks and applications (link on slide). **Heads-up:** the link points to the older outreach site and may not open, so do not rely on it live. Likely question: how is it different from MOFA2? Joint-RPCA is built around compositional, sparse count data (rclr plus matrix completion), MOFA2 is a more general factor model. Transition: some classical alternatives.
+
+**Idea of the slide.** The second multi-omics ordination method: joint robust PCA (Joint-RPCA, Cordazzo Vargas et al. 2026). It extends robust Aitchison PCA (RPCA, which uses the robust CLR) to several omics at once.
+
+:::
+
+## Classical multi-table methods
+
+- **Mantel test, RV coefficient, co-inertia:** are two tables associated?
+- **Sparse CCA:** which features drive the association?
+- **STATIS, multiple factor analysis:** combine more than two tables
+- **DPCoA:** use the phylogenetic tree as prior knowledge
+
+➡️ [Multi-table methods slides](multi-table.html){target="_blank"}
+
+::: notes
+
+**What to say.** Start with the simplest question, are the layers related, before asking which features. These methods are fast and have simple interpretations, which is a good starting point.
+
+**Teaching cues (~2 min).** Do not explain each method in detail. The link leads to separate slides; **heads-up:** the link may not open at the moment. The review table on a later slide gives a more systematic overview. Transition: supervised methods.
+
+**Idea of the slide.** A list of classical multi-table methods: fast and interpretable first steps before moving to latent factor models. The slide is adapted from Holmes and Huber (2019), Modern Statistics for Modern Biology, chapter 9. Each bullet answers a different question.
+
+- **Mantel test, RV coefficient, co-inertia:** are two tables associated at all (global tests)?
+- **Sparse CCA:** which features drive the association between two tables (selects a few features from each)?
+- **STATIS, multiple factor analysis:** combine more than two tables.
+- **DPCoA (double principal coordinate analysis):** uses the phylogenetic tree as prior knowledge about how similar the taxa are.
+
+:::
+
+## Supervised ML
+
+_IntegratedLearner_
+
+- Predict phenotypes from multiple omics
+- Ensemble learning combining base learners per omics
+
+➡️ [IntegratedLearner slides](integratedlearner.html){target="_blank"}
+
+::: notes
+
+**What to say.** IntegratedLearner is an ensemble approach: it fits a base learner (such as a random forest) to each omic separately, and then combines the layer-wise predictions in a second stage into a final prediction. This is called late integration or stacking: each layer is modelled in its own right, and the combination can weigh the more informative layers more heavily. It is covered in a separate deck (link on slide).
+
+**Teaching cues (~1.5 min).** Likely question: can I just use an ordinary random forest? Yes, extract the data from the container and run it yourself; see the machine learning slide near the end. Remember to validate predictions on held-out data. Transition: now a demo of the association analysis.
+
+**Idea of the slide.** The third family: supervised machine learning, where we want to predict a phenotype (for example disease status) from several omics layers. The example is IntegratedLearner.
+
+:::
+
+## Demonstration
+
+::: notes
+
+**What to say.** One sentence: we now repeat the association analysis from the heatmap slide step by step, with the code visible.
+
+**Teaching cues (~15 s, demo about 5 min in total).** Either switch to RStudio or follow the next two slides, which build the code line by line. **Preparation before class:** load the data and prepare the microbiota in advance: data(HintikkaXOData), mae <- HintikkaXOData, agglomerate experiment 1 to Class level by prevalence (prevalence = 0.2, rank = Class) and apply rclr with transformAssay (the preparation code is visible in the code of the earlier heatmap chunk, but not shown on the demo slides).
+
+**Idea of the slide.** A section divider with no content: the start of the live demo of cross-association analysis.
+
+:::
+
+## {auto-animate="true" .smaller}
+
+```r
+library(mia)
+library(pheatmap)
+
+# Calculate correlations
+mat <- getCrossAssociation(
+  mae, assay.type1 = "rclr", experiment2 = 3, 
+  assay.type2 = "signals", mode = "matrix"
+)
+```
+
+::: notes
+
+**What to say.** Explain why we use the transformed assay (compositionality) and that both layers must have the same samples. **Pitfalls:** the objects mae and the rclr assay must already exist (they come from the preparation code not shown here), and a wrong experiment index or assay name gives an error. The correlation method is not set; the mia default (Kendall) is used.
+
+**Teaching cues (~2 min).** Ask what the dimensions of mat should be before printing dim(mat). Transition: visualize the matrix.
+
+**Idea of the slide.** Step 1 of the demo: calculate the cross-associations. The code loads mia and pheatmap, then calls getCrossAssociation on the MultiAssayExperiment mae.
+
+**Line by line.** assay.type1 = "rclr" chooses the assay of the first experiment (by default experiment 1, the microbiota) and the robust-CLR-transformed abundances are used. experiment2 = 3 selects the third experiment (the biomarkers) and assay.type2 = "signals" its assay. mode = "matrix" asks for the result as a plain matrix of correlation coefficients (rows are microbial classes, columns are biomarkers) rather than a long table with P values. Nothing is printed yet, the matrix is stored in mat.
+
+:::
+
+## {auto-animate="true" .smaller}
+
+```r
+library(mia)
+library(pheatmap)
+
+# Calculate correlations
+mat <- getCrossAssociation(
+  mae, assay.type1 = "rclr", experiment2 = 3, 
+  assay.type2 = "signals", mode = "matrix"
+)
+# Visualize
+pheatmap(mat)
+```
+
+```{r}
+#| label: heatmap_demo
+#| fig-width: 10
+#| fig-height: 4.4
+#| fig-alt: "Heatmap of cross-association between microbiota classes and metabolite or biomarker signals, with hierarchical clustering of rows and columns."
+
+library(mia)
+data("HintikkaXOData")
+mae <- HintikkaXOData
+
+mae[[1]] <- agglomerateByPrevalence(mae[[1]], prevalence = 0.2, rank = "Class")
+mae[[1]] <- transformAssay(mae[[1]], method = "rclr")
+
+mat <- getCrossAssociation(
+  mae, assay.type1 = "rclr", experiment2 = 3, 
+  assay.type2 = "signals", mode = "matrix"
+)
+
+library(pheatmap)
+
+pheatmap(mat, fontsize = 9)
+```
+
+::: notes
+
+**What to say.** The take-away is the pattern: groups of microbial classes that correlate positively (or negatively) with groups of biomarkers. Remind students that correlation is not causation, and that the associations are weak to moderate in this data set and need multiple testing correction before interpreting.
+
+**Teaching cues (~2 min).** Ask the students what patterns they see and which hypotheses they could draw from them. Transition: now the exercises.
+
+**Idea of the slide.** Step 2 of the demo: the same code as before plus one line, pheatmap(mat), and the resulting heatmap underneath (it is the same figure as on the cross-association slide, re-computed here).
+
+**How to read it.** Rows are microbial classes, columns are biomarkers, colour is the correlation (red positive, blue negative, pale yellow near zero, the legend runs roughly from -0.3 to 0.3). pheatmap by default clusters both rows and columns hierarchically, shown as the dendrograms at the top and left, so features with similar association patterns are grouped.
+
+:::
+
+## Exercises
+
+[From OMA online book, Chapter 23: Cross-association](https://microbiome.github.io/OMA/docs/devel/pages/cross_correlation.html)
+
+- All exercises
+
+::: notes
+
+**What to say.** Say that the exercises use the same functions as the demo. Suggest that they note which transformation they use and why.
+
+**Idea of the slide.** The exercise slide for the remaining session time. Students work on all exercises in the Cross-association chapter (chapter 23) of the OMA online book, the link is on the slide.
+
+**Teaching cues.** Walk around. Typical problems: forgetting to transform the data before computing correlations, wrong experiment index or assay name, and uncertainty about what the matrix output means. Early finishers can try a different correlation method (for example Pearson versus Spearman) or a different pair of experiments. Keep about 10 min at the end of the block for the course wrap-up.
+
+:::
+
+## References
+
+::: {#refs}
+:::
+
+::: notes
+
+**What to say.** Nothing; skip it live. It is there so that the slides are useful for reference after the course.
+
+**Teaching cues (~10 s).** Next come a few extra slides, on time series and on the MultiAssayExperiment structure, which can be used if time permits (they also work as background for the exercises).
+
+**Idea of the slide.** The bibliography slide: it lists the cited references, Bastiaanssen et al. 2023 (anansi) and Cordazzo Vargas et al. 2026 (Joint-RPCA).
+
+:::
+
+## Time series
+
+A brief demonstration on time series tools.
+
+-   [miaTime](https://microbiome.github.io/miaTime/reference/index.html)
+-   [miaSim](https://microbiome.github.io/miaSim/reference/index.html)
+-   [miaViz](https://microbiome.github.io/miaViz/reference/index.html)
+
+::: notes
+
+**What to say.** The slide has no content of its own; it just tells students where the tools live. **Heads-up:** it is labelled a brief demonstration but there is no code on it, so either show one or two functions live from the reference pages if there is time, or just point to the links.
+
+**Teaching cues (~2 min, optional).** Open one reference page and show what the function index looks like, to teach students how to find functions on their own. Transition: back to data containers.
+
+**Idea of the slide.** An optional pointer slide to the time series tools of the miaverse. The three links go to the function reference pages: miaTime (time series analysis), miaSim (simulating microbial communities, useful for testing methods) and miaViz (visualization, including time series plots).
+
+:::
+
+## MultiAssayExperiment for multi-omic data integration {.smaller}
+
+The *MultiAssayExperiment* (*MAE*) mechanism facilitates the incorporation of multiple omics (e.g. taxonomic and functional profiling).
+
+|         Option | Rows (features) | Cols (samples) | Recommendation          |
+|---------------:|:----------------|:---------------|:------------------------|
+|         assays | match           | match          | Data transformations    |
+|         altExp | free            | match          | Alternative experiments |
+| **MultiAssay** | free            | free (mapping) | Multi-omic experiments  |
+
+::: notes
+
+**What to say.** The more flexible option is the one for the more heterogeneous data: if your layers share both features and samples, use assays; if samples are shared but features differ, altExp; if layers have different samples, a sampleMap in an MAE is needed.
+
+**Teaching cues (~2 min).** Likely question: how are samples matched? Through the sampleMap of the MultiAssayExperiment, which lists for each experiment which column belongs to which primary sample (patient). Transition: look at an example.
+
+**Idea of the slide.** A recap of how the MultiAssayExperiment (MAE) mechanism fits among the container options. The table compares three ways to hold several tables.
+
+- **assays** (several assays inside one SummarizedExperiment): rows (features) must match, columns (samples) must match; used for data transformations of the same table (counts, relative abundance, CLR).
+- **altExp** (alternative experiments in a TreeSE): rows free, columns must match; used for alternative experiments such as taxa agglomerated at a higher rank.
+- **MultiAssay**: rows free, columns free but linked through a mapping; used for multi-omic experiments.
+
+:::
+
+## MultiAssayExperiment example data {.smaller .scrollable}
+
+Load example data set and list the available experiments:
+
+```{r}
+#| label: multiassayexperiment-example-dat
+#| echo: true
+library(mia)
+data(HintikkaXOData)
+mae <- HintikkaXOData
+experiments(mae)
+```
+
+::: notes
+
+**What to say.** The three layers have very different numbers of features (thousands of OTUs, a few dozen metabolites and biomarkers) but the same samples; that is what makes the cross-association analysis possible.
+
+**Teaching cues (~2 min).** Run the chunk live; ask the students how many omics layers there are before running. Transition: look inside each element.
+
+**Idea of the slide.** The first of four live-coding slides on the example data set. The code loads mia, loads the HintikkaXOData example and prints the list of experiments with experiments(mae).
+
+**Expected output.** An ExperimentList of length 3: microbiota (a TreeSummarizedExperiment with 12706 rows and 40 columns), metabolites (38 rows, 40 columns) and biomarkers (39 rows, 40 columns). So there are three layers measured on the same 40 samples.
+
+:::
+
+## MultiAssayExperiment example data {.smaller .scrollable}
+
+Each element in a MultiAssayExperiment is a (Tree)SummarizedExperiment.
+
+```{r}
+#| label: multiassayexperiment-example-dat-2
+#| echo: true
+experiments(mae)[["microbiota"]]
+```
+
+::: notes
+
+**What to say.** Everything you know about a TreeSE (assay(), rowData(), subsetting) applies to every element. Point out the dimensions and the assay name; the rest is the standard printout.
+
+**Teaching cues (~1.5 min).** The output is long, so do not read every line. Transition: next element.
+
+**Idea of the slide.** The first element of the MultiAssayExperiment, the microbiota, accessed with experiments(mae)[["microbiota"]]. The point of the slide is that each element is a (Tree)SummarizedExperiment, the container students already know.
+
+**What to read in the output.** class: TreeSummarizedExperiment; dim 12706 40 (12706 features, 40 samples); one assay called counts; the rowData has 7 columns, the taxonomic ranks from Phylum to Species plus OTU; colData is empty here (the sample metadata are stored on the MAE object itself); no tree, no altExps and no reducedDims.
+
+:::
+
+## MultiAssayExperiment example data {.smaller .scrollable}
+
+Each element in a MultiAssayExperiment is a (Tree)SummarizedExperiment.
+
+```{r}
+#| label: multiassayexperiment-example-dat-3
+#| echo: true
+experiments(mae)[["metabolites"]]
+```
+
+::: notes
+
+**What to say.** Note that the samples are the same 40 as in the microbiota element (colnames C1 to C40), which is what allows cross-association between the layers.
+
+**Teaching cues (~1 min).** Quick; do not dwell. Transition: the last element.
+
+**Idea of the slide.** The second element: the metabolites, a SummarizedExperiment-type object printed with experiments(mae)[["metabolites"]].
+
+**What to read in the output.** 38 features and 40 samples, one assay called nmr (the metabolite concentrations measured with NMR spectroscopy), feature names such as Butyrate, Acetate and Malonate, and no row or column metadata and no tree.
+
+:::
+
+## MultiAssayExperiment example data {.smaller .scrollable}
+
+Each element in a MultiAssayExperiment is a (Tree)SummarizedExperiment.
+
+```{r}
+#| label: multiassayexperiment-example-dat-4
+#| echo: true
+experiments(mae)[["biomarkers"]]
+```
+
+::: notes
+
+**What to say.** The columns of the heatmap seen earlier are exactly these biomarkers; the rows were the microbiota classes.
+
+**Teaching cues (~1 min).** Transition: back to methods; a few reference figures follow.
+
+**Idea of the slide.** The third element: the biomarkers, printed with experiments(mae)[["biomarkers"]].
+
+**What to read in the output.** 39 features and 40 samples with an assay called signals, which is the assay used in the cross-association demo. Feature names such as Triglycerides_liver, CLSs_epi, miR21_liver, NPY_serum and Glycogen_liver show that these are biomarker measurements whose suffix names the sample type or tissue (for example liver or serum). No row metadata, no tree.
+
+:::
+
+## 
+
+![](figures/mofa-overview.png){fig-alt="Overview of the MOFA multi-omics factor analysis framework: omics data matrices are decomposed into factors and weights, with variance decomposition and inspection of the factors."}
+
+::: notes
+
+**What to say.** The key idea is the shared Z: one low-dimensional description of the samples that all omics contribute to. The variance decomposition tells you whether a factor is shared across omics or specific to one.
+
+**Teaching cues (~1.5 min).** Use it only if students ask about MOFA2; do not go into detail. Transition: next reference figure.
+
+**Idea of the slide.** A full-slide reference figure from the MOFA documentation (biofam.github.io/MOFA2), shown as background for the MOFA2 ordination slide. Panel a shows the model: several data matrices (views, one per omic: Y1, Y2, ... Ym, with samples as columns and features as rows) are each approximated as a product of a weight matrix for that view (W1, W2, ... Wm, features by factors) and one factor matrix shared by all views (Z, factors by samples). Panel b shows what you do with the fitted model: variance decomposition (a heatmap of how much variance each factor explains in each view), inspection of the feature weights, feature set enrichment, imputation of missing values and visualization of factors.
+
+:::
+
+## 
+
+![](figures/multitable-methods-review-table.png){fig-alt="Table from a review of multi-table methods for microbiome data integration, listing method properties, algorithms and consequences."}
+
+::: notes
+
+**What to say.** It works as a decision aid: if you know your property (for example more than two tables, or you want sparsity so that few features are selected), look up which methods qualify. It also illustrates the classical multi-table methods slide.
+
+**Teaching cues (~1.5 min).** Do not read it out; the text is too small to read from the room. Recommend it as a reference. Transition: next slide.
+
+**Idea of the slide.** A full-slide screenshot of a table from a review article on multitable methods for microbiome data integration (Sankaran and Holmes 2019). Rows list data or problem properties (for example analytical solution, requirement of covariance matrices, sparsity, tuning parameters, probabilistic models, non-normal or nonlinear data, more than two tables, cross-table symmetry), the middle column lists the algorithms that fit (CCA, PCA, CoIA, MFA, STATIS, sparse and multiblock variants and so on) and the right column describes the practical consequence of that property.
+
+:::
+
+## Machine learning (Random Forests)
+
+-   You can always run any ML or other analysis method available in R by just extracting individual components from TreeSE (abundance assays and sample metadata)
+
+-   For important methods, the R/Bioconductor developer community tends to come up with more integrated solutions
+
+-   The development work always benefits from feedback
+
+::: notes
+
+**What to say.** (1) Any machine learning method available in R (random forests, penalized regression and so on) can be used by extracting individual components from the TreeSE: the abundance assay (getting a matrix, usually transposed so that samples are rows) and the sample metadata (the outcome). (2) For important methods, the developer community tends to build more integrated solutions that work directly on the container. (3) Such development always benefits from user feedback, so tell the developers what is missing.
+
+**Teaching cues (~2 min).** Likely question: should I use random forests on microbiome data? It is a common choice; remember to transform the data suitably (for example CLR), to validate on held-out data or by cross-validation, and not to tune parameters on the test data. Transition: a book for further reading.
+
+**Idea of the slide.** A general message about machine learning: you are never limited to the methods built into the Bioconductor containers. The three bullets are the content.
+
+:::
+
+## 
+
+![](figures/modern-statistics-book-toc.png){fig-alt="Cover and table of contents of the book Modern Statistics for Modern Biology."}
+
+::: notes
+
+**What to say.** Recommend it for further reading; chapters 7 (multivariate analysis) and 9 (multivariate methods for heterogeneous data) are the most relevant to this session, and the classical multi-table slide was adapted from chapter 9.
+
+**Teaching cues (~1 min).** No need to dwell. Transition: wrap-up of the whole course.
+
+**Idea of the slide.** A full-slide image of the cover and table of contents of the book Modern Statistics for Modern Biology (Holmes and Huber), a freely available online book. The contents list 13 chapters, from Generative Models for Discrete Data, Statistical Modeling and High-Quality Graphics in R through Mixture Models, Clustering, Testing, Multivariate Analysis and High-Throughput Count Data to Multivariate Methods for Heterogeneous Data, Networks and Trees, Image Data, Supervised Learning and Design of High-Throughput Experiments.
+
+:::
+
+# Summary
+
+::: notes
+
+**What to say.** One sentence: we have now covered the content of the week and use the last few minutes to recap.
+
+**Teaching cues (~15 s).** Transition: what was the course about?
+
+**Idea of the slide.** A section divider for the course summary. No content.
+
+:::
+
+## What this course was all about?
+
+The scope of this course:
+
+-   **Brief introduction to *microbiome data science*** and some of its latest methods
+
+This was *not* intended as a course in community ecology or machine learning in general.
+
+::: notes
+
+**What to say.** Say that the aim was to give a working framework (containers, transformations, diversity, differential abundance, multi-omics) and the tools to continue learning, rather than to cover every method. Students who want depth in ecology or machine learning should use dedicated resources, for example the books recommended earlier.
+
+**Teaching cues (~1.5 min).** Ask students whether the scope matched their expectations. Transition: the learning goals.
+
+**Idea of the slide.** States the scope of the course so that expectations are met. The course was a brief introduction to microbiome data science and some of its latest methods. It was explicitly not a course in community ecology and not a course in machine learning in general.
+
+:::
+
+## Learning goals {.smaller}
+
+::: columns
+::: {.column width="70%"}
+-   microbiome data science with R/Bioconductor, a popular open-source environment for life science informatics
+
+-   key concepts in microbiome bioinformatics
+
+-   open & reproducible data science workflow
+
+After the course you will know how to approach new tasks in the analysis of taxonomic profiling data by taking advantage of available documentation and R tools.
+:::
+
+::: {.column width="30%"}
+![Moreno-Indias et al. (2021) Statistical and Machine Learning Techniques in Human Microbiome Studies: Contemporary Challenges and Solutions. Frontiers in Microbiology.](figures/data-and-methods-ml4microbiome.png){fig-alt="Illustration of microbiome data science: a human body shaped from microbial data, with arrows between Data and Methods such as hypothesis testing, regression, classification, clustering and dimensionality reduction."}
+:::
+:::
+
+::: notes
+
+**What to say.** The main outcome is not memorizing functions but knowing how to approach a new task and where to look it up. The figure sums up the field: data on one side, a toolbox of methods on the other.
+
+**Teaching cues (~2 min).** Ask students to reflect on which goal they feel most confident about, and which least. Transition: the workflow.
+
+**Idea of the slide.** The three learning goals of the course. Left: (1) microbiome data science with R/Bioconductor, a popular open-source environment for life science informatics; (2) key concepts in microbiome bioinformatics; (3) an open and reproducible data science workflow. Below the list: after the course you will know how to approach new tasks in the analysis of taxonomic profiling data by taking advantage of the available documentation and R tools. Right: a figure from Moreno-Indias et al. (2021, Frontiers in Microbiology) showing a human body drawn from microbial data, with the two sides Data and Methods and arrows to typical analyses (hypothesis testing, regression, classification, clustering, dimensionality reduction).
+
+:::
+
+## Workflow {.smaller}
+
+![Domenick Braccia, EuroBioc 2020 (microbiome.github.io)](figures/treese-mia-pipeline.png){fig-alt="Workflow figure: importing data into a TreeSummarizedExperiment, then the mia pipeline for taxonomic information, quality control and visualisation with miaViz."}
+
+**These slides have been generated with Quarto**
+
+::: notes
+
+**What to say.** Everything in the course revolves around the container in the middle: import into it, process it with mia and other packages, and visualize from it. The line at the bottom says that these slides have been generated with Quarto, so the course material itself is reproducible: code, figures and text come from the same source.
+
+**Teaching cues (~1.5 min).** Walk through the figure from top to bottom in about a minute. Transition: what did we cover each day?
+
+**Idea of the slide.** A workflow figure by Domenick Braccia (EuroBioC 2020, microbiome.github.io) that summarizes the typical mia analysis. From the top: import data (raw data tables of counts, sample metadata and taxonomy, or existing data from other tools and databases) into a TreeSummarizedExperiment object; then the mia pipeline, with the steps accessing taxonomic information, quality control, and visualization with miaViz (for example the circular tree plot at the bottom right).
+
+:::
+
+## Overview of the week
+
+**Day 1** Basic data wrangling
+
+**Day 2** Assays, transformations & alpha diversity
+
+**Day 3** Aggregating and splitting data; beta diversity
+
+**Day 4** DA analysis, heatmaps, time series, multi-omics integration
+
+::: notes
+
+**What to say.** Tie the days together as a pipeline: you first get the data into a container and learn to manipulate it, then you make the data suitable for analysis (transformations), then you describe within-sample diversity (alpha) and between-sample diversity (beta), then you test for differences (DA) and finally integrate other layers.
+
+**Teaching cues (~1.5 min).** Ask what students found most useful and what was hardest, noting suggestions. Transition: the big picture.
+
+**Idea of the slide.** A recap of the week, day by day. Day 1: basic data wrangling. Day 2: assays, transformations and alpha diversity. Day 3: aggregating and splitting data, and beta diversity. Day 4: differential abundance analysis, heatmaps, time series and multi-omics integration.
+
+:::
+
+## 
+
+![](figures/FigureOverviewV2_mod.png){fig-alt="Overview figure of the mia ecosystem: data containers, importers, mia functions, visualisation and example data sets."}
+
+::: notes
+
+**What to say.** It is the closing big picture: data come in through importers, live in the container, are processed by mia, plotted with miaViz, and example data sets are available for practice.
+
+**Teaching cues (~1 min).** The text in the figure is small, so describe the layout in words instead of reading it. Transition: where to learn more.
+
+**Idea of the slide.** A full-slide overview figure of the mia ecosystem. At the top left are the data containers; at the top right, the importers and data sources (for example DADA2, phyloseq, QIIME 2, mothur and others) that feed data into a TreeSummarizedExperiment; in the middle a box labelled mia lists its function groups (data loading, taxonomic data, agglomeration, utilities, transformation, diversity indices); on the left the miaViz plot types; at the bottom the example data resources such as microbiomeDataSets and curatedMetagenomicData; the hex sticker at the bottom right is mia.
+
+:::
+
+## Where to find more information and examples? {.smaller .scrollable}
+
+[OMA online book](https://microbiome.github.io/OMA) (beta version!)
+
+Function references and vignettes in individual packages:
+
+-   [mia](https://microbiome.github.io/mia/reference/index.html): basic manipulation
+-   [miaViz](https://microbiome.github.io/miaViz/reference/index.html): visualization
+-   [miaTime](https://microbiome.github.io/miaTime/reference/index.html): time series
+-   [miaSim](https://microbiome.github.io/miaSim/reference/index.html): simulation
+-   [philr](http://bioconductor.org/packages/devel/bioc/html/philr.html): phylogenetic balances (Silverman et al)
+-   [ANCOMBC](https://bioconductor.org/packages/devel/bioc/vignettes/ANCOMBC/inst/doc/ANCOMBC.html) (Lin & Peddada)
+-   [curatedMetagenomicData](https://waldronlab.io/curatedMetagenomicData/); (Pasolli et al.) human demo data
+-   [microbiomeDataSets](https://microbiome.github.io/microbiomeDataSets/index.html); other demo data
+-   SingleCell tool family
+-   SE tool family
+-   ...
+
+::: notes
+
+**What to say.** Tell students that Bioconductor tools for single-cell data and other SummarizedExperiment-based data can be reused with microbiome data, because they share the container. Encourage them to use reference pages and vignettes before asking.
+
+**Teaching cues (~2 min).** The slide scrolls if it is too long. Mention the SingleCell and SE families verbally since they have no links. Transition: how to get help and contribute.
+
+**Idea of the slide.** A list of resources for continued learning: the OMA online book (marked as a beta version on the slide), which is the main reference for the whole course, and the function references and vignettes of the individual packages: mia (basic manipulation), miaViz (visualization), miaTime (time series), miaSim (simulation), philr (phylogenetic balances, Silverman et al.), ANCOMBC (Lin and Peddada, differential abundance), curatedMetagenomicData (Pasolli et al., human demo data) and microbiomeDataSets (other demo data). The last bullets, the SingleCell and SE tool families and an ellipsis, have no links.
+
+:::
+
+## Join the community
+
+Support the development and documentation by actively providing feedback & suggestions.
+
+-   Online support chat (Gitter) <https://gitter.im/microbiome/miaverse>
+-   [Bioconductor Slack](https://slack.bioconductor.org/) (#miaverse channel)
+-   Mailing list (see [microbiome.github.io](https://microbiome.github.io))
+-   Github issues (e.g. [OMA issues](https://github.com/microbiome/OMA/issues))
+
+::: notes
+
+**What to say.** The tools improve because users give feedback and suggestions; every question or issue also helps others. Encourage students to ask questions publicly, in the chat or Slack, rather than privately, so that the answers are searchable. Bug reports and documentation fixes on GitHub are welcome.
+
+**Teaching cues (~1.5 min).** Transition: thanks.
+
+**Idea of the slide.** Four ways to join the community and give feedback: the online support chat (Gitter, miaverse), the Bioconductor Slack (the #miaverse channel; the link goes to slack.bioconductor.org), the mailing list (see the project website microbiome.github.io) and GitHub issues (for example the OMA issues page).
+
+:::
+
+## Thanks! {.smaller}
+
+-   All participants!
+
+-   Organizer: Finnish IT Center for Science (CSC)
+
+-   Developers:
+
+    -   Leo Lahti, Assoc. Prof.
+    -   Tuomas Borman, PhD researcher
+    -   Chouaib Benchraka, Scientific programmer
+    -   For a full list of key developers and contributors, see [OMA acknowledgments](https://microbiome.github.io/OMA/docs/devel/pages/acknowledgments.html)
+
+Department of Computing, University of Turku, Finland [datascience.utu.fi](https://datascience.utu.fi)  
+
+::: notes
+
+**What to say.** The tools are community work and many more people contribute than are listed; point to the acknowledgments page.
+
+**Teaching cues (~1 min).** Transition: feedback and questions.
+
+**Idea of the slide.** Acknowledgements. Thank all participants, the organizer (CSC, the Finnish IT Center for Science) and the developers: Leo Lahti (Assoc. Prof.), Tuomas Borman (PhD researcher) and Chouaib Benchraka (scientific programmer). The full list of key developers and contributors is on the OMA acknowledgments page (link on slide). The bottom line gives the department, Department of Computing, University of Turku, Finland, and the website datascience.utu.fi.
+
+:::
+
+## Feedback
+
+-   CSC will send a feedback form
+
+::: notes
+
+**What to say.** Ask students to fill it in; the feedback is used to improve the course.
+
+**Teaching cues (~30 s).** Transition: questions.
+
+**Idea of the slide.** A single reminder: CSC, the organizer, will send a feedback form.
+
+:::
+
+## Q & A session
+
+::: notes
+
+**What to say.** Invite questions on any topic from the week. Be ready to point people to the OMA book, the package reference pages and the community channels (Slack, Gitter, GitHub issues). Thank everyone and close the course.
+
+**Idea of the slide.** The closing slide, with no content, for the open question session. Remaining time.
+
+:::

@@ -1,0 +1,335 @@
+---
+title: 'MGnifyR: An R package for accessing MGnify microbiome data'
+title-slide-attributes:
+  data-notes: "**What to say:** welcome the audience and say that the aim is to understand why MGnifyR exists and to see the whole fetch workflow once. **Idea of the talk:** this is the first half of a course day. It introduces Bioconductor and its shared data containers, and then shows MGnifyR, an R package that downloads public microbiome data from the MGnify database straight into a Bioconductor container, so that it can be analysed with mia and other tools without manual data wrangling. **Prerequisites:** basic R only; no MGnify account is needed, because the demo uses a pre-filled cache directory (the real download can take hours). **Timing:** about 1 min on this slide, and about 25 min for the whole talk including the ~10 min demo. **Transition:** the next slide gives the structure of the talk and the day."
+---
+
+## Contents
+
+1. Bioconductor
+2. `MGnifyR` R package
+3. `mia` (Microbiome Analysis) within Bioconductor
+
+::: {.notes}
+
+**What to say.**
+
+- **The first half of the day introduces Bioconductor, data containers and MGnifyR, which bridges the MGnify database and the statistical tools in Bioconductor.**
+- Then there is a lunch break (between the two sessions).
+- In the second half (13:30-15:15) we go deeper into the statistical analysis of the data.
+
+**Idea of the slide.** An agenda. The three numbered items are the three parts of this talk: (1) Bioconductor, the community and software ecosystem; (2) the `MGnifyR` package, the main topic; (3) `mia` (Microbiome Analysis), the Bioconductor package family that is used afterwards to analyse the data that MGnifyR fetches. The times 11:30-12:30 and 13:30-15:15 in the notes are the schedule of the course day, not of this talk.
+
+**Teaching cues.** About 1 min. Do not linger; the point is only to show the plan. Transition: "Let us start with what Bioconductor is."
+
+:::
+
+## Bioconductor
+
+- Community-driven open-source project
+- High-quality, tested statistical methods
+- Well-documented
+
+![](figures/bioconductor_logo_rgb.jpg){fig-alt="Bioconductor logo." fig-align="right" width=10%}
+
+::: {.notes}
+
+**What to say.**
+
+- **Bioconductor is more than software: it is a community-driven, open-source project** with a worldwide community of bioinformaticians, both users and developers.
+- **High-quality, tested statistical methods:** packages go through review, are checked automatically and are released twice a year in coordination with R versions.
+- **Well-documented:** each package has vignettes and manual pages, and there are shared conventions for how to document and structure packages.
+
+**Idea of the slide.** A very short introduction to Bioconductor. Three bullets give its main selling points and the logo (right) identifies it. It is there so that students who have only used CRAN packages understand that Bioconductor is a curated ecosystem and not just one package.
+
+**Teaching cues.** About 2 min.
+
+- Likely question: "Is it free?" Yes, everything is open source and free to use.
+- Likely question: "How do I install packages?" With `BiocManager::install()`, shown later in the demo.
+
+Transition: the software in Bioconductor is built on shared data containers, which are the next slide.
+
+:::
+
+## `r BiocStyle::Biocpkg("SummarizedExperiment")`
+<small>[@Huber2015]</small>
+
+```{r}
+#| label: empty_chunk
+# Empty code chunk. For some reason the header won't work otherwise...
+```
+
+![](figures/SE.png){fig-alt="Schematic of the SummarizedExperiment class: assays, rowData and colData" fig-align="center" width=50%}
+
+::: {.notes}
+
+**What to say.**
+
+- **Software in Bioconductor is based on data containers: a structured way to store and manage complex biological data.**
+- **When data are in this format, you can easily apply methods, run statistics and visualise results,** because every package expects the same structure.
+- Mention that `TreeSummarizedExperiment` (used by mia, and in the demo) extends this with a phylogenetic tree and other structures.
+
+**Idea of the slide.** It introduces the central data container of Bioconductor, `SummarizedExperiment` (citation: Huber et al. 2015). The (empty) code chunk only exists to make the slide header render correctly, so ignore it. The figure is a schematic of the class: a central block, the **assay** matrix (features in rows, samples in columns, for example counts), surrounded by **rowData** (information about the features, such as taxonomy) on the side, and **colData** (information about the samples, such as age or diagnosis) on top. The rows and columns of all these parts are kept aligned: if you subset samples, the sample metadata and the assay follow automatically.
+
+**Teaching cues.** About 2 min. Point at the figure and name the three parts: assay in the middle, feature information along the rows, sample information along the columns. Ask: "Where would taxonomy go? Where would the sample diagnosis go?" (rowData, colData). Transition: "So where does the data come from?"
+
+:::
+
+## MGnify
+
+- [Microbiome database hosted by EMBL/EBI](https://www.ebi.ac.uk/metagenomics)
+- Standardized bioinformatics pipelines
+- Taxonomy and functional mappings
+
+![](figures/mgnify_logo.png){width="250" style="margin-right: 30px;" fig-alt="MGnify logo"} ![](figures/ENA-logo.png){width="250" fig-alt="European Nucleotide Archive (ENA) logo"}
+
+::: {.notes}
+
+**What to say.**
+
+- You can of course import your own data into these containers, which is what many studies do.
+- **But MGnify is a huge, already harmonised database:** raw sequences come from ENA, public studies are open access, and every study is processed with the same pipelines, so results are comparable across studies.
+- It provides taxonomic profiles and functional mappings, as well as genome catalogues.
+- **It has an Application Programming Interface (API)**, that is a way for programs to ask the server for data. This is what MGnifyR will use.
+
+**Idea of the slide.** It presents MGnify, the data source for the rest of the talk. The bullets describe it: a microbiome database hosted by EMBL-EBI (the link opens its web interface), with standardised bioinformatics pipelines, and taxonomy and functional mappings. The logos are MGnify and ENA, the European Nucleotide Archive, where the raw sequences are deposited.
+
+**Teaching cues.** About 2 min. Optionally open the MGnify website and show that studies can be browsed.
+
+- Likely question: "Do I need to upload my own data?" No; MGnify holds public studies that you can browse and download.
+- Pitfall: "harmonised" refers to the processing pipeline, not to the study design, so batch effects between studies still exist.
+
+Transition: using the API directly is laborious, which is why MGnifyR exists.
+
+:::
+
+## MGnifyR
+
+- Fetch data from MGnify directly to `r BiocStyle::Biocpkg("SummarizedExperiment")` format
+- Bridges the gap between data resources and tools
+
+```{r}
+#| label: mgnifyr_bridge
+#| fig-alt: "The MGnify logo on the left, an arrow labelled with the MGnifyR logo, and the Bioconductor sticker on the right: MGnifyR bridges MGnify data into Bioconductor tools."
+
+library(magick)
+
+# Read & scale logos
+img_left  <- image_read("figures/mgnify_logo.png") |> image_scale("x100")
+img_right <- image_read("figures/BioconductorSticker1.png") |> image_scale("x200")
+img_bridge <- image_read("figures/mgnifyr_logo.png") |> image_scale("x100")
+
+# Create arrow canvas
+arrow <- image_blank(width = 400, height = 200, color = "none")
+
+# Draw on canvas
+arrow <- image_draw(arrow)
+
+# Curve coordinates (upward bend)
+xs <- seq(20, 380, length.out = 100)
+ys <- 50 - 40 * sin((xs - 20) / (380 - 20) * pi)
+
+# Draw curved shaft
+lines(xs, ys, lwd = 8, col = "black")
+
+# Arrowhead (aligned near end of curve)
+arrows(xs[95], ys[95], xs[100], ys[100],
+       lwd = 8, col = "black", length = 0.2)
+
+# Example: img_bridge and arrow exist
+info_arrow  <- image_info(arrow)
+info_bridge <- image_info(img_bridge)
+
+# Compute max width
+max_width <- max(info_arrow$width, info_bridge$width)
+
+# Pad arrow to max_width and center
+arrow_centered <- image_extent(
+  arrow,
+  geometry = geometry_size_pixels(width = max_width, height = info_arrow$height),
+  gravity  = "center",
+  color    = "none"   # transparent background
+)
+
+# Pad bridge logo to max_width and center
+img_bridge_centered <- image_extent(
+  img_bridge,
+  geometry = geometry_size_pixels(width = max_width, height = info_bridge$height),
+  gravity  = "center",
+  color    = "none"
+)
+
+# Now stack vertically
+arrow_with_logo <- image_append(c(img_bridge_centered, arrow_centered), stack = TRUE)
+
+# Combine left logo → arrow+logo → right logo horizontally
+max_height <- max(image_info(img_left)$height, image_info(img_right)$height, image_info(arrow_with_logo)$height)
+img_left  <- image_extent(img_left, geometry = geometry_size_pixels(width = image_info(img_left)$width, height = max_height), gravity = "center", color = "none")
+img_right <- image_extent(img_right, geometry = geometry_size_pixels(width = image_info(img_right)$width, height = max_height), gravity = "center", color = "none")
+final <- image_append(c(img_left, arrow_with_logo, img_right), stack = FALSE)
+final
+```
+
+::: {.notes}
+
+**What to say.**
+
+- **Challenges of the raw API:** it requires familiarity with API workflows, database structures and the links between records, which leads to poor reproducibility and time-consuming data wrangling.
+- **With MGnifyR you get the data directly as a SummarizedExperiment, so you can apply Bioconductor methods immediately** without any wrangling.
+- MGnify currently has around half a million samples from environments, humans and other systems, with sample metadata such as diagnosis.
+
+**Idea of the slide.** The core message of the talk. The bullets say that MGnifyR fetches data from MGnify directly into the `SummarizedExperiment` format and bridges the gap between data resources and tools. The figure (drawn with the `magick` package from logo files, the code is only for drawing) shows this literally: the MGnify logo on the left, a curved arrow labelled with the MGnifyR logo in the middle, and the Bioconductor sticker on the right. Read it left to right: data in MGnify, passes through MGnifyR, ends up in Bioconductor tools.
+
+**Teaching cues.** About 2 min. Do not explain the drawing code. Transition: "Let us see this working in a live demo, using one real study."
+
+:::
+
+## Functions {.smaller visibility=hidden}
+
+- `searchStudies()`: Search MGnify for studies, by biome, pipeline version or keyword.
+- `searchAnalyses()`: List the analyses (with their accessions and metadata) of one or more studies.
+- `fetchStudies()`: Fetch the taxonomic and/or functional profiles of whole studies.
+- `fetchAnalyses()`: Fetch the profiles of selected analyses.
+- `mgnifyLogin()`: Log in to access private data.
+
+::: {.notes}
+
+**What to say.** Nothing in the normal flow. **The demo uses only `searchAnalyses` and `fetchAnalyses`.** If somebody asks what else the package can do, for example how to find studies without knowing the accession (`searchStudies`), answer from this list; remove `visibility=hidden` to show the slide. The older functions (`MgnifyClient`, `doQuery`, `searchAnalysis`, `getMetadata`, `getResult`, `getData`, `getFile`) are deprecated or removed.
+
+**Idea of the slide.** A reference slide marked hidden (`visibility=hidden`), so Quarto leaves it out of the rendered presentation. It lists the functions of the current MGnifyR (MGnify API v2): `searchStudies()` finds studies (for example by biome), `searchAnalyses()` lists analyses and their metadata, `fetchStudies()` and `fetchAnalyses()` return the abundance tables as a `TreeSummarizedExperiment` (or a `MultiAssayExperiment` when several profile types are requested), and `mgnifyLogin()` gives access to private data.
+
+:::
+
+## Demonstration
+
+::: {.notes}
+
+**What to say.** **The next slides step through the code line by line. The code chunks are shown but not run**, because fetching live from MGnify can take a long time (hours for large studies). The data have been preloaded into a cache directory, so if time permits you can run the same code in RStudio and it will be fast.
+
+**Idea of the slide.** A divider with the title "Demonstration". It tells the audience that we now switch from slides to the code of a real workflow.
+
+**Teaching cues.** About 10 min for the whole demo (this slide plus the following code slides). Check before the session that the preloaded cache path exists on the machines that you will use. Transition: start with loading the package.
+
+:::
+
+## {auto-animate="true"}
+
+```r
+library("MGnifyR")
+```
+
+::: {.notes}
+
+**What to say.**
+
+- We load the package. **MGnifyR is a Bioconductor package.**
+- If students do not have it, install it with `BiocManager::install("MGnifyR")`.
+
+**Idea of the slide.** The first step of the demo, a single line of code: `library("MGnifyR")`. The slides here use auto-animate, so the code from one slide appears to grow into the next one; the audience sees the script being built up step by step.
+
+**Teaching cues.** About 30 s. Expected output: nothing, apart from possible start-up messages. Transition: next we set where downloads are cached.
+
+:::
+
+## {auto-animate="true"}
+
+```r
+analyses <- searchAnalyses("MGYS00005154")
+```
+
+::: {.notes}
+
+**What to say.**
+
+- First, you can browse the MGnify website to pick a study. **I selected study MGYS00005154 (open the link): fecal samples collected across age and geography.**
+- **An analysis is the result of running the bioinformatics pipeline (taxonomy mapping) on a sample's sequencing run.** One study contains many samples, and one sample can have several analyses.
+- Each analysis has an ID starting with MGYA.
+
+**Idea of the slide.** It runs the first real query. `searchAnalyses()` takes a study accession (`"MGYS00005154"`) and returns a table with one row per analysis of that study. Each row holds accessions (analysis, study, sample, run), the pipeline version, the experiment type and sequencing platform. The result is saved as `analyses`.
+
+**Teaching cues.** About 1-2 min. Optional: open the study page in the browser.
+
+**Expected output:** a data frame with one row per analysis (when checked, about 965 rows and 15 columns; the number grows as MGnify adds analyses). Pitfall: do not confuse the accession types: MGYS is a study, MGYA an analysis. Transition: the table shows a problem that we must fix before downloading profiles.
+
+:::
+
+## {auto-animate="true"}
+
+```r
+table(analyses[["pipeline_version"]])
+```
+
+::: {.notes}
+
+**What to say.**
+
+- **The same samples were analysed with several versions of the MGnify pipeline** (when checked: V4.1 and V5, roughly 440 and 530 analyses).
+- That means a sample can appear twice, and the results of different pipeline versions are not comparable (different databases and methods).
+
+**Idea of the slide.** One line: `table()` counts how many analyses were run with each pipeline version, using the `pipeline_version` column of the `analyses` table.
+
+**Teaching cues.** About 1 min.
+
+**Expected output:** a small table of counts per version. Transition: so we keep only the latest pipeline.
+
+:::
+
+## {auto-animate="true"}
+
+```r
+# Keep only the analyses from the latest pipeline
+analyses <- analyses[analyses[["pipeline_version"]] == "V5", ]
+```
+
+::: {.notes}
+
+**What to say.**
+
+- **We select the analyses done with the latest pipeline, which ensures that the samples are comparable.**
+- After this each sample has one analysis, and we can hand the table straight to the next function.
+
+**Idea of the slide.** `analyses[["pipeline_version"]] == "V5"` compares the pipeline-version column with the string "V5" and gives a logical vector (TRUE for analyses run with the latest pipeline). `analyses[ ... , ]` keeps only those rows (rows to keep before the comma, all columns after it). The comment starts with `#`.
+
+**Teaching cues.** About 1-2 min. Pitfall: "V5" is hardcoded; newer pipeline versions may appear in the future, so check with `table()` first (previous slide). Likely question: "Why not use all analyses?" Mixed pipelines would give duplicate samples and non-comparable results. Transition: now fetch the actual abundance data.
+
+:::
+
+## {auto-animate="true"}
+
+```r
+tse <- fetchAnalyses(analyses, samples = TRUE)
+tse
+```
+
+```{r}
+#| label: show_tse
+library(mia)
+data(GlobalPatterns)
+GlobalPatterns
+```
+
+::: {.notes}
+
+**What to say.**
+
+- **Now we fetch the taxonomy profiles into a SummarizedExperiment-type object** by giving the analyses. By default we get taxonomic profiles (`type = "SSU"`); functional profiles are available too.
+- **Say out loud that the printed object is GlobalPatterns from mia, a stand-in, not the real MGnify result,** which would contain the samples of the MGnify study.
+- How to read the printout: `class` (TreeSummarizedExperiment), `dim` (features x samples), then the assays, rowData (taxonomy columns), colData (sample metadata) and the tree slots.
+
+**Idea of the slide.** The last step of the demo. `fetchAnalyses()` downloads the taxonomic profiles of the selected analyses and returns them as a `TreeSummarizedExperiment`; `samples = TRUE` also adds the sample metadata to `colData`. The output block below is **not** the real result: it loads the mia package and prints the `GlobalPatterns` example dataset, which stands in for what a `TreeSummarizedExperiment` looks like.
+
+**Teaching cues.** About 2 min. Key take-away: **in a few lines we went from a study accession to an object ready for mia and the rest of Bioconductor.** Likely question: "Can I get functional data too?" Yes, e.g. `fetchStudies("MGYS00005610", type = "GO-slim")`, or taxonomy and function together as a MultiAssayExperiment with `type = c("SSU", "GO-slim")`. A whole study can also be fetched in one call with `fetchStudies()`. Transition: this object is what the following mia-based sessions use.
+
+:::
+
+## References
+
+::: {.notes}
+
+**What to say.** Nothing. Use the remaining time for questions, and point students to the MGnifyR and mia package vignettes and to the OMA book for further reading.
+
+**Idea of the slide.** The references slide; it lists the works cited in the deck (for example the SummarizedExperiment paper). There is nothing to present.
+
+**Teaching cues.** About 5 min of questions, as time allows.
+
+:::

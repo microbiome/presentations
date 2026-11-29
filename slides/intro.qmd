@@ -1,0 +1,195 @@
+---
+title: Introduction
+title-slide-attributes:
+  data-notes: "Title slide. Welcome the participants and introduce yourself (name, role, background in microbiome research). This introduction takes about 15 minutes in total: the welcome and course description (1.5 min), code of conduct (1 min), schedule (1 min), practicalities (2 min), the three questions (1.5 min), learning goals for the course and for today (2 min) and an open discussion (2 min plus). Use it to find out about the participants' background in R and microbiome analysis, so that you can adjust the pace later. Goal: participants know what the course covers, how it is run, what is expected of them and where to get help. Next: the course title slide."
+---
+
+## Orchestrating Microbiome Analysis with Bioconductor
+
+![](figures/mia_logo.png){fig-alt="Logo of the mia package: a magnifying glass over microbes inside a hexagon." fig-align="right" width=10%}
+
+::: notes
+
+**What to say.** Greet the participants, say that this is a course on the mia framework (mia stands for microbiome analysis) and the OMA book (Orchestrating Microbiome Analysis), and let latecomers settle.
+
+**Teaching cues (~30 s).** Nothing to demonstrate. Next: what the course is and who it is for.
+
+**Idea of the slide.** A welcome slide. Only the course title, Orchestrating Microbiome Analysis with Bioconductor, and the mia logo (a magnifying glass over microbes inside a hexagon) are shown. The next slide repeats the title and animates into the first two bullets.
+
+:::
+
+
+## Orchestrating Microbiome Analysis with Bioconductor {auto-animate="true"}
+
+- Introduces microbiome analysis framework
+- For participants with sufficient programming skills
+
+![](figures/mia_logo.png){fig-alt="Logo of the mia package: a magnifying glass over microbes inside a hexagon." fig-align="right" width=10%}
+
+::: {.notes}
+
+**What to say.** This course introduces the mia (microbiome analysis) framework within Bioconductor. **Central to Bioconductor are data containers: the TreeSummarizedExperiment data container and the methods that work on it.** Be explicit about what "sufficient programming skills" means: participants should be comfortable running R code and reading error messages; they need not be experts.
+
+**Teaching cues (~1 min).** Get to know the participants: ask for a show of hands on R experience, microbiome experience and any earlier use of phyloseq or Bioconductor. Likely question: do I need to know Bioconductor already? Answer: no, the first day introduces it. Next: the code of conduct.
+
+**Idea of the slide.** The same title as before, now with two bullets that appear through auto-animation: the course introduces the microbiome analysis framework, and it is for participants with sufficient programming skills. The mia logo stays in the corner.
+
+:::
+
+
+## Code of Conduct {.smaller}
+
+Bioconductor community values an open approach to science that promotes
+
+-   sharing of ideas, code, software and expertise
+
+-   collaboration
+
+-   diversity and inclusivity
+
+-   a kind and welcoming environment
+
+-   community contributions
+
+By participating in this community, you agree not to engage in behavior contrary to these values at any Bioconductor-sponsored event or electronic communication channel.
+
+For the full CoC, see: [https://bioconductor.github.io/bioc_coc_multilingual](https://bioconductor.github.io/bioc_coc_multilingual/)
+
+
+---
+eval: false
+---
+
+::: notes
+
+**What to say.** Read or summarise the values. **State that participation in the course means agreeing to the code of conduct**, and tell participants whom to contact if there is a problem (use the organiser contact of your session). The same rules apply to the chat channels used during the course.
+
+**Teaching cues (~1 min).** Do not spend longer; the aim is to make the expectations clear. Next: the weekly schedule.
+
+**Idea of the slide.** The Bioconductor code of conduct in short. The Bioconductor community values an open approach to science that promotes sharing of ideas, code, software and expertise, collaboration, diversity and inclusivity, a kind and welcoming environment, and community contributions. Participants agree not to engage in behaviour contrary to these values at any Bioconductor-sponsored event or electronic communication channel. A link leads to the full text, which is available in several languages.
+
+:::
+
+
+## Schedule {visibility="visible"}
+
+**Day 1 &mdash; Mon**: Introduction to Bioconductor framework
+
+**Day 2 &mdash; Tue**: Data wrangling
+
+**Day 3 &mdash; Wed**: Community diversity & composition
+
+**Day 4 &mdash; Thu**: Statistical testing
+
+**Day 5 &mdash; Fri**: Advanced topics
+
+::: {.notes}
+
+**What to say.** The week moves from the framework and data handling, through describing communities (alpha and beta diversity, composition), to formal testing and then advanced topics. Each day builds on the previous one, so it is worth attending every day.
+
+**Teaching cues (~1 min).** Adjust this slide to the actual programme of your session if it differs, and mention the daily start and end times and breaks. Next: how the sessions are organised.
+
+**Idea of the slide.** An overview of the five days of the course. Day 1 (Monday): introduction to the Bioconductor framework. Day 2 (Tuesday): data wrangling. Day 3 (Wednesday): community diversity and composition. Day 4 (Thursday): statistical testing. Day 5 (Friday): advanced topics.
+
+:::
+
+## Practicalities
+
+- Each topic: **short lecture + demonstration**
+- Majority of time: **hands-on practice**
+- Materials follow the "Orchestrating Microbiome Analysis" [OMA online book](https://microbiome.github.io/OMA/docs/devel/)
+- Slack channel: for real-time support
+-   The openly licensed teaching material will be available online during and after the course
+
+::: {.notes}
+
+**What to say.** Hands-on learning is the focus: **you learn best by doing**, and participants are encouraged to interrupt and ask questions at any time. The OMA book is a lasting resource to return to. Participants should work on their own computer; RStudio with Quarto or R Markdown is recommended, but plain R files are fine for those who are used to them.
+
+**Teaching cues (~2 min).** Ask who has already installed the required packages and who needs help; help is given during the first exercises. Make sure everyone knows where to ask questions (the Slack channel) and how to open the OMA book. Next: the questions the course will answer.
+
+**Idea of the slide.** How the course is run. Each topic consists of a short lecture plus a demonstration; the majority of the time is hands-on practice. The materials follow the OMA online book. A Slack channel gives real-time support. The openly licensed teaching material is available online during and after the course.
+
+:::
+
+
+
+## Questions
+
+- What are [mia](https://microbiome.github.io/mia) and [OMA](https://microbiome.github.io/OMA/docs/devel/)?
+
+- How microbiome data science is conducted in 
+SummarizedExperiment ecosystem?
+
+- What benefits this new ecosystem have compared to previous approaches?
+
+::: {.notes}
+
+**What to say.** mia is the package family (and an acronym for microbiome analysis) and OMA is the online book and ecosystem built around it. The second question is about how the SummarizedExperiment container, which is shared with many other Bioconductor fields, is applied to microbiome data. The third compares with earlier approaches: custom scripts, phyloseq and other data containers. **These are answered over the week, not now.**
+
+**Teaching cues (~1.5 min).** Say that you hope to have answered them by Friday and return to them in the final session. Next: the formal learning goals.
+
+**Idea of the slide.** Three questions that frame the week. What are mia and OMA? How is microbiome data science conducted in the SummarizedExperiment ecosystem? What benefits does this new ecosystem have compared with previous approaches?
+
+:::
+
+
+## Learning goals {visibility="visible"}
+
+
+After the course, you will know how to:
+
+
+- **Analyze microbiome data** using the Bioconductor's SummarizedExperiment ecosystem  
+
+- **Implement reproducible workflows**
+
+- **Explore documentation & tools** via the [OMA book](https://microbiome.github.io/OMA/docs/devel/)
+
+::: {.notes}
+
+**What to say.** By the end of the course participants will be able to apply SE-based (SummarizedExperiment-based) methods, create meaningful plots, and know where to go for further learning. **Emphasise the last point: knowing where to look is as important as memorising functions.** Reproducible workflows means code that someone else (or you, in six months) can re-run from the raw data.
+
+**Teaching cues (~1 min).** Next: the goals for today.
+
+**Idea of the slide.** The learning goals of the whole course. After the course, participants will know how to analyse microbiome data using the SummarizedExperiment ecosystem, implement reproducible workflows, and explore the documentation and tools in the OMA book.
+
+:::
+
+
+## Learning goals for *today*
+
+Broader context and practical skills on:
+
+
+-   **Bioconductor ecosystem** 
+
+-   **Data containers**: understanding *SummarizedExperiment*
+
+- **Importing data**: how to get your data imported in R
+
+::: notes
+
+**What to say.** Today builds the foundation for the rest of the week: first what Bioconductor is, then the containers that hold the data, then how to import data into them.
+
+**Teaching cues (~1 min).** Say how the day is split between lecture, demonstration and exercises, based on your schedule. Next: open questions.
+
+**Idea of the slide.** The goals of the first day. Broader context and practical skills on three themes: the Bioconductor ecosystem, data containers (understanding SummarizedExperiment) and importing data into R (getting your own data into R).
+
+:::
+
+
+## Questions?
+
+![Moreno-Indias et al. (2021) Statistical and Machine Learning Techniques in Human Microbiome Studies: Contemporary Challenges and Solutions. Frontiers in Microbiology.](figures/data-and-methods-ml4microbiome.png){width="420" fig-alt="Diagram from Moreno-Indias et al. 2021: a human figure between Data and Methods, with icons for hypothesis testing, regression, clustering, classification and dimensionality reduction."}
+
+::: notes
+
+**What to say.** The figure is a bridge to the topic of the course: **a shared data container lets many methods work on the same data.** Methods in the figure (testing, regression, clustering, classification, dimensionality reduction) are exactly what the week covers.
+
+**Teaching cues (~2 min plus discussion).** Open the floor for questions about the course. Ask a few questions back to learn about the participants' background, for example what kind of microbiome data they work with. Next: the first topic of the day.
+
+**Idea of the slide.** A closing slide that invites questions. The figure, taken from Moreno-Indias et al. (2021), shows the two sides of microbiome research: a human figure stands between Data and Methods, with icons for hypothesis testing, regression, clustering, classification and dimensionality reduction. The caption gives the reference (Statistical and Machine Learning Techniques in Human Microbiome Studies, Frontiers in Microbiology).
+
+:::
+
+

@@ -1,0 +1,155 @@
+---
+title: Import data
+title-slide-attributes:
+  data-notes: "~1 min. Welcome and goal: students learn how data get into R as a TreeSummarizedExperiment (TreeSE): with importers, with converters, or by building one manually. They also learn where to find public microbiome data and see a short import demo. The whole session takes about 15 min of lecture (workflow figure 2 min, importers 2 min, databases 2 min, demo 3 min, plus the transitions) followed by 15-20 min of exercises. Prerequisite: the data containers session (what a TreeSE is). Learning goal: after this session a student can choose the right way to get their own data into a TreeSE. Next: the workflow figure."
+---
+
+##
+
+![](figures/workflow.png){fig-alt="Microbiome data science workflow: data generation, pre-processing, data object, data processing, statistical analysis and results." fig-align="center" width=40%}
+
+::: notes
+
+**What to say.** This session is about the step where data enter R and become a TreeSE. Sequencing and pre-processing (bioinformatics, usually done outside R) come before this step; everything downstream, which the rest of the course covers, starts from the TreeSE. **Import is the entry point to everything that follows.**
+
+**Teaching cues (~1 min).** Let the audience take in the picture; the next two slides zoom into it. Next: zoom in on the top half.
+
+**Idea of the slide.** A full-slide picture of the microbiome data science workflow, drawn as six horizontal bands from top to bottom. **Data generation**: study system (plant, mouse, human), sample collection, sequencing, raw data. **Pre-processing**: fastq/fasta file, read alignment, trimming and filtering, unit clustering (ASVs or OTUs), taxonomic or functional mapping and tree construction. **Data object** (TreeSummarizedExperiment), marked with the label "Import to Bioconductor" at the top: the tree, the abundance table (the assay, samples as columns and features as rows), the taxonomy (rowData) and the sample metadata (colData). **Data processing**: quality control, data transformations (counts to relative abundances) and data agglomeration. **Statistical analysis**: descriptive analysis, alpha diversity, beta diversity and differential abundance. **Results**: report rendering using Quarto, with the message to share your results in an open and reproducible way.
+
+:::
+
+##
+
+![](figures/workflow.png){style="width:140%; height:575px; object-fit:cover; object-position:top;" fig-alt="Upper part of the microbiome data science workflow: data generation, pre-processing and the data object." fig-align="center"}
+
+::: notes
+
+**What to say.** Point at the arrow between pre-processing and the data object, labelled "Import to Bioconductor". Before the arrow, the outputs of the pipeline are files: abundance tables, taxonomy tables, trees and metadata. After the arrow, they are the parts of one TreeSE: assay, rowData, colData and rowTree. Importing is the process of putting these pieces together in the right slots.
+
+**Teaching cues (~30 s).** Next: the lower half.
+
+**Idea of the slide.** The same figure, cropped so that only the upper part is visible and larger: data generation, pre-processing and the data object.
+
+:::
+
+##
+
+![](figures/workflow.png){style="width:120%; height:575px; object-fit:cover; object-position:bottom;" fig-alt="Lower part of the microbiome data science workflow: data processing, statistical analysis and results."}
+
+::: {.notes}
+
+**What to say.** **mia is for downstream analysis**: everything in these bands (quality control, transformation, agglomeration, diversity, differential abundance and reporting) is done on the TreeSE in R. Pre-processing from raw reads to feature tables is done with other tools (for example DADA2 or other pipelines) before this step. Import is the bridge between the two parts.
+
+**Teaching cues (~30 s).** Next: what importers and converters exist.
+
+**Idea of the slide.** The same figure again, now cropped to the lower part: data processing, statistical analysis and results.
+
+:::
+
+## Importers and converters
+
+- `mia` includes importers and converters for standard data formats
+  - Importer: Import file
+  - Converter: Convert R object to other format
+- You can also create `TreeSE` object manually
+
+::: {.notes}
+
+**What to say.** If you have csv or Excel tables, build a TreeSE by hand from the tables: a count table as the assay, the taxonomy as rowData and the sample metadata as colData (the row names must match). Importers exist for the standard formats of common pipelines; the OMA book import chapter has the list.
+
+**Teaching cues (~2 min).** Likely question: can I use my own csv or Excel tables? Yes, as above. Likely question: do I have to give up phyloseq? No, converters move objects back and forth. Next: ready-made public data.
+
+**Idea of the slide.** A short list of how data can enter a TreeSE. mia includes importers and converters for standard data formats. An **importer** reads a file into a TreeSE (for example `importBIOM()` for a BIOM file or the importers for MetaPhlAn output). A **converter** turns an existing R object into another format, for example a phyloseq object into a TreeSE or the other way around. You can also create a TreeSE object manually.
+
+:::
+
+## Open databases {.smaller}
+
+| Data resource                                        | Package                       | # studies or datasets | # samples |
+|-------------------------------------------------|------------------------------------------|-----------------------|-----------|
+| Curated metagenomic data [@pasolli2017] | curatedMetagenomicData [@pasolli2017]    | 93                    | 22,588    |
+| HoloFood [@rogers2024]                          | HoloFoodR [@holofoodr]                   |                      - | 9,990     |
+| MGnify [@gurbich2023]                           | MGnifyR [@mgnifyr]                       | 5129                  | 616,138   |
+| Microbiome benchmark data [@gamboa-tuz2025]        | MicrobiomeBenchmarkData [@gamboa-tuz2025] | 6                     | 1,125    |
+| microbiomeDataSets [@microbiomedatasets]        | microbiomeDataSets [@microbiomedatasets] | 6                     | 19,100    |
+
+
+::: {.notes}
+
+**What to say.** There are many freely available databases for method development, benchmarking or gaining new insights. In one phrase each: curatedMetagenomicData is uniformly processed shotgun metagenomic cohorts; HoloFood has animal-associated holo-omic data; MGnify is the EBI database of public microbiome studies; the last two are collections of example and benchmark data. The numbers are as given on the slide and change as the databases grow.
+
+**Teaching cues (~2 min).** Likely question: which should I use for practising? microbiomeDataSets or curatedMetagenomicData are good starting points. Next: live demo.
+
+**Idea of the slide.** A table of open databases whose data can be loaded straight into R through Bioconductor packages. Columns: data resource, the R package that accesses it, the number of studies or data sets and the number of samples. The rows are: curated metagenomic data via curatedMetagenomicData (93 studies, 22,588 samples), HoloFood via HoloFoodR (no study count given, 9,990 samples), MGnify via MGnifyR (5,129 studies, 616,138 samples), microbiome benchmark data via MicrobiomeBenchmarkData (6 data sets, 1,125 samples) and microbiomeDataSets via the package of the same name (6 data sets, 19,100 samples).
+
+:::
+
+
+## Demonstration
+
+::: notes
+
+**What to say.** Switch to the demo; it shows what a TreeSE looks like after import.
+
+**Teaching cues (~5 s).** Next: importing a BIOM file.
+
+**Idea of the slide.** A divider announcing the live demonstration.
+
+:::
+
+## {auto-animate="true" .smaller}
+
+```r
+library(mia)
+
+tse <- importBIOM("file_path.biom")
+print(tse)
+```
+
+```{r}
+#| label: show_treese
+library(mia)
+data(GlobalPatterns)
+tse <- GlobalPatterns
+tse
+```
+
+::: notes
+
+**What to say.** The printout is a quick **sanity check after import**: do the dimensions match what you expected, are the assays, taxonomy and sample metadata there, is the tree attached?
+
+**Teaching cues (~3 min live demo).** Walk through the print line by line. If you have a real BIOM file, run `importBIOM()` live. Next: exercises.
+
+**Idea of the slide.** The demonstration, in two parts. The top code block is shown but not run: `library(mia)` loads the package, `importBIOM("file_path.biom")` reads a BIOM file (the path is a placeholder) into a TreeSE called `tse`, and `print(tse)` shows it. The bottom block is run, and shows the print of the GlobalPatterns example data set as an example of what an imported object looks like.
+
+**How to read the printout.** The class is TreeSummarizedExperiment. The dimensions give features by samples (19,216 features and 26 samples). One assay is called counts. rowData has the taxonomic ranks (Kingdom to Species) as columns, colData holds the sample metadata (for example sample type and primer) and the tree is attached as a row tree. Empty slots (altExps, reducedDims) are expected right after import.
+
+:::
+
+## Exercises
+
+From [OMA online book, Chapter 4: Import](https://microbiome.github.io/OMA/docs/devel/pages/import.html)
+
+- Exercise 1
+
+::: notes
+
+**What to say.** Students open Chapter 4 of the OMA book and work on the import exercises.
+
+**Heads-up for the teacher.** The slide currently lists only a placeholder item, "Exercise 1", so tell students which exercises to do (check the chapter for the numbering).
+
+**Teaching cues (15-20 min, adjust to the course).** Circulate and help with file paths and package installation. Typical problems: wrong working directory and file path, missing packages and mismatched sample names between the tables. Next: references.
+
+**Idea of the slide.** The exercises. The text refers to Chapter 4 (Import) of the OMA online book, and lists a single item, Exercise 1.
+
+:::
+
+## References
+
+::: notes
+
+**What to say.** No need to present it. End of deck; ask for questions.
+
+**Idea of the slide.** The reference list for the databases and packages on the open databases slide.
+
+:::

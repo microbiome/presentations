@@ -1,0 +1,134 @@
+---
+title: Outro
+title-slide-attributes:
+  data-notes: "Closing section, about 5 min in total: recap the questions (1 min) and objectives (1 min), share contact details (30 s), collect feedback (1 min plus time to fill in the form) and say thank you (30 s). Keep this title slide up while people settle. Goal: participants leave knowing what they have learnt, where to get help afterwards, and that feedback is wanted. This deck mirrors the questions and learning goals of the introduction, so it works best if the introduction deck was used at the start of the course. Next: the three opening questions."
+---
+
+## Questions
+
+- What are `r BiocStyle::Biocpkg("mia")` and [OMA](https://microbiome.github.io/OMA/docs/devel/)?
+- How microbiome data science is conducted in `r BiocStyle::Biocpkg("SummarizedExperiment")` ecosystem?
+- What benefits this new ecosystem have compared to previous approaches?
+
+::: {.notes}
+
+**What to say.** These were the questions we set out to answer at the start of the workshop. Ask the audience to answer each one briefly in their own words before moving on. Expected answers: mia is the package family for microbiome analysis and OMA is the online book (Orchestrating Microbiome Analysis) with the ecosystem around it; analysis is done on TreeSummarizedExperiment objects, which extend the SummarizedExperiment container shared across Bioconductor; the benefits are interoperability with other Bioconductor tools, one object that keeps counts, taxonomy, metadata and trees consistent, and a shared, documented community standard compared with custom scripts, phyloseq or other containers.
+
+**Teaching cues (~1 min).** Likely question: where do I find all the packages? Answer: the OMA book lists them and links to the documentation. Next: the objectives.
+
+**Idea of the slide.** It repeats the three questions asked at the start of the course: what are mia and OMA? How is microbiome data science conducted in the SummarizedExperiment ecosystem? What benefits does this new ecosystem have compared with previous approaches?
+
+:::
+
+## Objectives
+
+- **Analyze microbiome data** using the `r BiocStyle::Biocpkg("SummarizedExperiment")` ecosystem  
+- **Create & interpret visualizations**  
+- **Explore documentation & tools** via the [OMA book](https://microbiome.github.io/OMA/docs/devel/)  
+
+::: {.notes}
+
+**What to say.** These were the objectives. Ask: do you think you can now continue with the ecosystem on your own? **Knowing where to look in the OMA book when stuck is as important as remembering functions.**
+
+**Teaching cues (~1 min).** Ask for a show of hands: who feels ready to run an analysis on their own data? Note the answers as feedback for the course. Heads-up for the teacher: the objectives here differ slightly from the introduction deck (which lists reproducible workflows rather than visualisations); say that both were covered. Transition: here is how to reach us and the community.
+
+**Idea of the slide.** The learning objectives of the course, as stated in the introduction: analyse microbiome data using the SummarizedExperiment ecosystem, create and interpret visualisations, and explore documentation and tools via the OMA book (link on the slide).
+
+:::
+
+## Contact info {.smaller}
+
+- email: tvborm@utu.fi
+- [github.com/microbiome/OMA/issues](https://github.com/microbiome/OMA/issues)
+- [community-bioc.zulipchat.com](https://community-bioc.zulipchat.com)
+
+![](figures/bioconductor_logo_rgb.jpg){fig-alt="Bioconductor logo." width="35%"}
+
+::: {.notes}
+
+**What to say.** Feel free to reach the teacher and others. Mention the OMA issue tracker for bugs and suggestions about the book and the Bioconductor community Zulip as the best places to ask questions, since **answers given in public help others too**.
+
+**Teaching cues (~30 s).** Transition: please give feedback.
+
+**Idea of the slide.** Contact information: an email address, the OMA issue tracker on GitHub (github.com/microbiome/OMA/issues) and the Bioconductor community chat on Zulip (community-bioc.zulipchat.com), with the Bioconductor logo.
+
+:::
+
+## Feedback
+
+```{r}
+#| label: feedback
+#| fig-cap: "https://forms.gle/quHvP9YSQXcLixKs7"
+#| fig-width: 4
+#| fig-height: 4
+
+library(qrcode)
+
+qr_code("https://forms.gle/quHvP9YSQXcLixKs7") |> plot()
+```
+
+::: {.notes}
+
+**What to say.** Feedback helps us improve the ecosystem and the workshop, which belong to a community of users and developers. Ask participants to scan the code now and fill in the form while they are still in the room.
+
+**Teaching cues (~1 min plus time to scan).** Give people a minute to fill it in. Transition: closing slide with the paper and the book.
+
+**Idea of the slide.** A QR code for the feedback form (the form link is printed as a caption under the code).
+
+:::
+
+## Thank you! {.smaller}
+
+:::{layout-ncol="2"}
+
+```{r}
+#| label: preprint
+#| fig-cap: "https://www.biorxiv.org/content/10.1101/2025.10.29.685036v1"
+
+library(qrcode)
+
+qr_code("https://www.biorxiv.org/content/10.1101/2025.10.29.685036v1") |> plot()
+```
+
+```{r}
+#| label: online_book
+#| fig-cap: "https://microbiome.github.io/OMA"
+
+library(qrcode)
+
+qr_code("https://microbiome.github.io/OMA/docs/devel/") |> plot()
+```
+
+:::
+ 
+<div style="display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-end; gap: 2rem; position: absolute; bottom: 3.5rem; left: 0; right: 0;">
+
+  <img src="figures/University_of_Turku.png" alt="University of Turku logo" width="200">
+  <img src="figures/embl-ebi-logo.svg" alt="EMBL-EBI logo" width="200">
+  <img src="https://media.aka.fi/api/v3/public/file/497671429c8b0783/thumbnail.jpg?version=e5566c3f8491a9bcc65c74594efa47c0" alt="Research Council of Finland logo" width="200">
+  <img src="https://biocityturku.fi/wp-content/uploads/2023/06/CompLifeSci-color-balck-01-2-720x217.png" alt="CompLifeSci logo" width="200">
+  <img src="https://www.yliopistosaatio.fi/wp-content/uploads/2024/02/logo-vaaka-turun-yliopistosatio.webp" alt="Turun yliopistosäätiö logo" width="200">
+
+</div>
+
+::: {.notes}
+
+**What to say.** Thank the audience and the funders and institutions shown at the bottom. The preprint is the citable description of the framework, so ask users to cite it; the book is the lasting resource.
+
+**Heads-up for the teacher.** Three of the logos are loaded from external web addresses, so they may not show up if the presentation is run offline.
+
+**Teaching cues (~30 s).** Then open for last questions.
+
+**Idea of the slide.** The closing slide. Two QR codes: the left leads to the OMA preprint on bioRxiv and the right to the online OMA book. At the bottom are the logos of the supporting institutions and funders: University of Turku, EMBL-EBI, Research Council of Finland, CompLifeSci and Turun yliopistosaatio.
+
+:::
+
+## References
+
+::: {.notes}
+
+**What to say.** It can be skipped, or used as a parking slide while taking last questions (~2 min).
+
+**Idea of the slide.** The reference slide, which is empty because this deck cites no sources.
+
+:::

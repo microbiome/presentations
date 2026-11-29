@@ -1,0 +1,1299 @@
+---
+title: Orchestrating Hologenome Analysis with Bioconductor
+subtitle: ECCB2026
+author: Tuomas Borman, Mahkameh Salehi, Sneha Das, Himmi Lindgren, Leo Lahti
+date: '2026-09-03'
+title-slide-attributes:
+  data-notes: "**What to say.** Welcome the room, introduce yourself and the team, and say that this is a hands-on day: short lecture parts alternate with work in the online tutorial, and the timetable is on the next slides. A hologenome analysis studies the host and its microbiome together (the host genome, the microbial genomes and the molecular layers in between). **Idea of the slide.** Title slide of the full-day ECCB2026 workshop \"Orchestrating Hologenome Analysis with Bioconductor\" (3 September 2026), given by Tuomas Borman, Mahkameh Salehi, Sneha Das, Himmi Lindgren and Leo Lahti. It shows only the title, the subtitle ECCB2026, the author list and the date. **Teaching cues.** Before the session starts, check that the projector shows the slides in the intended light or dark mode (press d to toggle), that the tutorial site and the OMA book open on the room network, and that the presenter view works (press s). Take about 1 minute here. Next: a logo slide and the workshop overview.\""
+---
+
+```{r}
+#| label: slide
+#| include: false
+source("../R/live.R")
+```
+
+## Orchestrating Hologenome Analysis with Bioconductor
+
+![](figures/mia_logo.png){fig-alt="mia logo." fig-align="right" width=10%}
+
+::: {.notes}
+
+**What to say.** Welcome everybody, say your name and that this is a full-day tutorial on analysing hologenome data (host plus microbiome) and multi-omics data with Bioconductor. Mention the mia logo: you will meet the mia packages many times today.
+
+~1 min.
+
+**Idea of the slide.** A pure welcome slide: the title of the workshop and the mia logo (the hexagon sticker of the microbiome analysis ecosystem that the whole day is built on). There is no content to explain; it gives the room a moment to settle.
+
+**Teaching cues.** Ask a quick show of hands: who has used R before, who has used Bioconductor, who has worked with microbiome or multi-omics data. Use the answers to calibrate the pace for the rest of the day. Next: what the workshop covers and who it is for.
+
+:::
+
+## Orchestrating Hologenome Analysis with Bioconductor {auto-animate="true"}
+
+- Introduces microbiome analysis framework, focusing multiomics methods
+- For participants with sufficient programming skills
+
+![](figures/mia_logo.png){fig-alt="mia logo." fig-align="right" width=10%}
+
+::: {.notes}
+
+**What to say.** **The day is hands-on, so basic R is expected**: people should be comfortable running code, reading error messages and installing packages. You do not need to be a microbiome expert; the first blocks explain the concepts. Most of the day is spent in the online interactive tutorial, the slides only give the background and the map.
+
+**Likely questions.** "Do I need to know microbiome analysis?" No, but you need to be comfortable running R code. "Will we get the material afterwards?" Yes, the tutorial site and the OMA book stay online (see the Participation slide).
+
+~1 min.
+
+**Idea of the slide.** Frames the workshop with two statements: it introduces the microbiome analysis framework (the Bioconductor-based mia ecosystem built on TreeSummarizedExperiment) and it focuses on multi-omics methods, i.e. methods that combine several types of molecular data. It is for participants with sufficient programming skills.
+
+**Teaching cues.** About 1 minute, then move on. Next: the schedule.
+
+:::
+
+## Time outline {.smaller .scrollable}
+
+| Time        | Activity                                                     |
+|:----------------|:----------------------------------------------------------------|
+| 9:00-9:30   | Introduction to hologenomics                                 |
+| 9:30-10:30  | Bioconductor's data science framework                        |
+| 10:30-10:45 | Coffee break                                                 |
+| 10:45-11:45 | Tabular data analysis for microbiomes                        |
+| 11:45-12:45 | Incorporating hierarchical side information                  |
+| 12:45-13:45 | Lunch                                                        |
+| 13:45-14:30 | Programmatic access to hologenome data collections           |
+| 14:30-15:15 | Multi-table data structures                                  |
+| 15:15-15:30 | Coffee break                                                 |
+| 15:30-17:00 | Methods for taxonomic, functional, and host omic integration |
+| 17:00-17:30 | Q&A and closing session                                      |
+
+::: {.notes}
+
+**What to say.** Walk through the day block by block. **Point out the logic**: first the concepts and the data container (TreeSE), then single-table analysis, then data access, then several tables at once (MAE), and finally the integration methods that need everything before. Mention the two coffee breaks and lunch, and that the section divider slides repeat these time stamps so everybody can see where we are. Note that the two blocks between 10:45 and 12:45 share one divider slide.
+
+~2 min.
+
+**Idea of the slide.** The timetable of the day as a two-column table (time, activity): 9:00-9:30 Introduction to hologenomics; 9:30-10:30 Bioconductor's data science framework; 10:30-10:45 coffee; 10:45-11:45 tabular data analysis for microbiomes; 11:45-12:45 incorporating hierarchical side information; 12:45-13:45 lunch; 13:45-14:30 programmatic access to hologenome data collections; 14:30-15:15 multi-table data structures; 15:15-15:30 coffee; 15:30-17:00 methods for taxonomic, functional and host omic integration; 17:00-17:30 Q&A and closing session.
+
+**Teaching cues.** The table is scrollable on the slide; if the projector cuts it off, scroll or read the end of the list aloud. The times are a plan and can shift with questions; say that you will keep the breaks fixed. Next: how participants follow along.
+
+:::
+
+## Participation
+
+- [An interactive tutorial](https://microbiome.github.io/ECCB2026OHA/)
+- [Orchestrating Microbiome Analysis (OMA) online book](https://bioconductor.org/books/release/OMA/)
+- [https://orchestraplatform.org/](https://orchestraplatform.org/) (by Sean Davis)
+
+![](figures/nci.png){fig-alt="NCI logo." fig-align="right" width=20%}
+
+::: {.notes}
+
+**What to say.** **Ask everyone to open the tutorial link now** and confirm that it loads before you move on; fix problems early because the whole day depends on it. Explain that the OMA book is what to use after the workshop. Check in advance what Orchestra offers for your session (resources, login) and tell people whether to use it or their own R installation.
+
+**Heads-up for the teacher:** the tutorial link returned a 404 when it was last checked, so confirm that the site is published before the session.
+
+~2 min.
+
+**Idea of the slide.** Lists the three places participants work in: (1) the interactive tutorial (microbiome.github.io/ECCB2026OHA), where the exercises of the day live; (2) the Orchestrating Microbiome Analysis (OMA) online book, the long-form reference for everything we do; (3) Orchestra (orchestraplatform.org, by Sean Davis), a platform that provides a ready-made cloud environment with R and Bioconductor so that nobody has to install anything. The NCI logo on the right (the US National Cancer Institute) presumably acknowledges support for the platform; no need to mention it.
+
+**Teaching cues.** Allow a couple of minutes for everyone to open the links. Next: the guiding questions of the day.
+
+:::
+
+## Questions
+
+- How is hologenome and multiomics data science conducted in the `r BiocStyle::Biocpkg("TreeSummarizedExperiment")` and `r BiocStyle::Biocpkg("MultiAssayExperiment")` ecosystem?
+
+- What benefits does this integrated ecosystem have for analyzing multiple omics layers?
+
+::: {.notes}
+
+**What to say.** Read the questions aloud. Say that the answers are not given now; they come out of the exercises, and you will **come back to both questions in the closing session**. A short answer to keep in mind: one shared data structure means that tools from different packages work together without converting data by hand, and that the samples and features of all layers stay linked.
+
+~1 min.
+
+**Idea of the slide.** States the two questions that organise the whole day. First: how is hologenome and multi-omics data science done in the ecosystem built around TreeSummarizedExperiment (TreeSE, the container for one data table with its sample and feature information) and MultiAssayExperiment (MAE, the container that links several such experiments)? Second: what benefits does such an integrated ecosystem bring when analysing several omics layers at once?
+
+**Teaching cues.** About 1 minute. Do not discuss yet. Next: concrete learning objectives.
+
+:::
+
+## Objectives {.smaller}
+
+- **Analyze and apply methods**: Apply the `r BiocStyle::Biocpkg("TreeSummarizedExperiment")` and `r BiocStyle::Biocpkg("MultiAssayExperiment")` ecosystem to process, integrate, and analyze hologenome and multiomics data.
+
+- **Create visualizations**: Generate and interpret visualizations for multiomics data.
+
+- **Explore documentation**: Use the [OMA](https://microbiome.github.io/OMA/docs/devel) to explore additional tools and methods for hologenome analysis.
+
+::: {.notes}
+
+**What to say.** Present these as a checklist for the day: by the end, participants should be able to build or load the containers, run the analyses and plots from the tutorial, and find answers on their own in the OMA documentation. **Stress the third objective**: no single workshop can cover every method, so being able to navigate the book is the lasting skill.
+
+~1 min.
+
+**Idea of the slide.** Turns the questions into three learning objectives: (1) analyze and apply methods, i.e. use the TreeSE and MAE ecosystem to process, integrate and analyze hologenome and multi-omics data; (2) create visualizations, i.e. generate and interpret plots of multi-omics data; (3) explore documentation, i.e. know how to use the OMA book to find more tools and methods for hologenome analysis.
+
+**Teaching cues.** About 1 minute. Suggest that people tick the objectives off mentally during the closing session. Next: the first section, an introduction to hologenomics.
+
+:::
+
+# (9:00-9:30) Introduction to hologenomics
+
+![Moreno-Indias et al. (2021) Statistical and Machine Learning Techniques in Human Microbiome Studies: Contemporary Challenges and Solutions. Frontiers in Microbiology.](figures/data-and-methods-ml4microbiome.png){fig-alt="Overview figure of data types and methods in microbiome studies: a human body between the words Data and Methods."}
+
+::: {.notes}
+
+**What to say.** Use the figure as the entry point to the topic: microbiome research combines many kinds of data and many kinds of analysis methods, and this variety is what makes standard tooling important. **Do not read the figure in detail**; it is a visual summary of the field, not something to study.
+
+Section 1 divider, 9:00-9:30 (about 30 min in total, covering this slide and the next four).
+
+**Idea of the slide.** A section title with one figure: the overview from Moreno-Indias et al. (2021), "Statistical and Machine Learning Techniques in Human Microbiome Studies" (Frontiers in Microbiology). It shows a human body between the words "Data" and "Methods": the data that microbiome studies produce on one side and the statistical and machine-learning methods that are applied to it on the other, linked by arrows.
+
+**Teaching cues.** Keep it under a minute. Next: define hologenomics and the holobiont.
+
+:::
+
+## Hologenomics
+
+- _Holobiont_ = Host + microbiome [@nyholmHoloOmicsIntegratedHostMicrobiota2020]
+- Understanding the host often requires understanding its microbes.
+- Hologenomic approaches integrate information across the host–microbiome system
+
+![](figures/data-and-methods-ml4microbiome.png){fig-align="right" fig-alt="Overview figure of data types and methods in microbiome studies: a human body between the words Data and Methods."}
+
+::: {.notes}
+
+**What to say.** **Key idea: understanding the host often requires understanding its microbes**, so hologenomic approaches integrate information across the host-microbiome system (for example host genetics or gene expression together with microbial composition and function). The term holobiont comes from the cited paper.
+
+**Likely question:** "How is this different from ordinary microbiome analysis?" Answer: it explicitly includes data from the host next to the microbial data, and asks questions about their interplay.
+
+~3 min.
+
+**Idea of the slide.** Defines the central concept of the workshop. A holobiont is the host together with its microbiome (Nyholm et al. 2020, "Holo-omics"), and hologenomics (holo-omics) studies the host and the microbes jointly. The figure is the same data-and-methods overview from the previous slide, used here as a visual reminder.
+
+**Teaching cues.** About 3 minutes; this is the conceptual foundation, so allow a question or two. Next: what multi-omics means.
+
+:::
+
+## Multi-omics
+
+**Multi-omics = combining different types of molecular data**
+
+```{r}
+#| label: omics
+#| fig-width: 10
+#| fig-height: 2.2
+#| fig-alt: "Flow diagram with four boxes joined by arrows: Metagenomics, Metatranscriptomics, Proteomics, Metabolomics."
+library(ggplot2)
+
+omics <- data.frame(
+  x = c(1.1, 3.9, 6.5, 8.8),
+  label = c(
+    "Metagenomics",
+    "Metatranscriptomics",
+    "Proteomics",
+    "Metabolomics"
+  )
+)
+
+ggplot() +
+  # Boxes
+  geom_label(
+    data = omics,
+    aes(x = x, y = 1, label = label),
+    size = 4.2,
+    label.size = 0.8,
+    label.padding = unit(0.7, "lines"),
+    fill = "white",
+    fontface = "plain"
+  ) +
+
+  # Arrows
+  annotate(
+    "segment",
+    x = 2.0, xend = 2.8,
+    y = 1, yend = 1,
+    arrow = arrow(length = unit(0.25, "cm"), type = "closed"),
+    linewidth = 0.8
+  ) +
+  annotate(
+    "segment",
+    x = 5.0, xend = 5.75,
+    y = 1, yend = 1,
+    arrow = arrow(length = unit(0.25, "cm"), type = "closed"),
+    linewidth = 0.8
+  ) +
+  annotate(
+    "segment",
+    x = 7.25, xend = 7.95,
+    y = 1, yend = 1,
+    arrow = arrow(length = unit(0.25, "cm"), type = "closed"),
+    linewidth = 0.8
+  ) +
+
+  coord_cartesian(
+    xlim = c(0, 10),
+    ylim = c(0.2, 1.8)
+  ) +
+
+  theme_void()
+```
+
+::: {.notes}
+
+**What to say.** Explain each layer in one phrase: **metagenomics** tells which microbes (and genes) are present; **metatranscriptomics** tells which genes are being expressed; **proteomics** measures the proteins; **metabolomics** measures the small molecules (metabolites). The arrows follow the flow of biological information from genes to function. **Pitfall:** this is a simplified picture of that flow, not a strict pipeline, and in a hologenome study host layers (host genome, host expression) are added to the same picture.
+
+~2 min.
+
+**Idea of the slide.** Defines multi-omics as combining different types of molecular data. The graphic is generated by R code in the slide and shows four boxes joined by arrows from left to right: Metagenomics, Metatranscriptomics, Proteomics and Metabolomics. Note that the boxes are small on the slide, so read the labels aloud.
+
+**Teaching cues.** About 2 minutes. If asked how the figure is made: it is drawn with ggplot2 (labelled boxes plus arrow segments), the code is in the slide source. Next: ways to integrate such layers.
+
+:::
+
+## Multi-omics integration
+
+There are different ways to combine omics data:
+
+- **Analyse separately:** Each omics layer independently
+
+- **Find associations:** Identify relationships between omics layers
+
+- **Jointly model:** Combine omics layers to explain outcomes or mechanisms
+
+::: {.notes}
+
+**What to say.** **Choose the strategy by the question**: separate analysis is the easiest and a good first step; association analysis asks whether and where the layers are related; joint models are the most powerful but also need the most data and care. Tell participants that the strategies map directly onto the methods in the last section of the day: the Mantel test and MiRKAT (global associations), pairwise association, joint RPCA, and machine-learning fusion approaches.
+
+~2 min.
+
+**Idea of the slide.** Three strategies for combining omics layers, listed in increasing ambition: analyse separately (each layer on its own, then compare the conclusions), find associations (look for relationships between layers), and jointly model (combine the layers to explain an outcome or a mechanism).
+
+**Teaching cues.** About 2 minutes; ask which strategy participants currently use in their own work. Next: why Bioconductor is a good home for these analyses.
+
+:::
+
+## Why Bioconductor?
+
+Bioconductor provides tools for:
+
+- Data handling
+- Analysis
+- Visualization
+- Integration
+- Reproducible workflows
+
+![](figures/bioconductor_logo_rgb.jpg){fig-alt="Bioconductor logo." fig-align="right" width="10%"}
+
+::: {.notes}
+
+**What to say.** The point is that one ecosystem covers the whole chain from raw data objects to a published, reproducible report, and that its packages are designed to work together. The details come in the next block; for now it is enough to name the five areas.
+
+~1 min.
+
+**Idea of the slide.** A short list of what Bioconductor offers: tools for data handling, analysis, visualization, integration and reproducible workflows, with the Bioconductor logo.
+
+**Teaching cues.** About 1 minute. Next: the section on Bioconductor's data science framework.
+
+:::
+
+# (9:30-10:30) Bioconductor's data science framework
+
+::: {.notes}
+
+**What to say.** State the goal of the block: understand what Bioconductor is, why data containers matter, and meet the TreeSummarizedExperiment (TreeSE) and SummarizedExperiment (SE) classes. Next: what Bioconductor is.
+
+Section 2 divider, 9:30-10:30 (about 1 hour including the hands-on part).
+
+**Idea of the slide.** A coloured section title without other content.
+
+:::
+
+## Bioconductor
+
+-   Community-driven, global open-source project
+-   Started in 2001 from genomics
+-   High impact across bioinformatics
+
+![](figures/bioconductor_logo_rgb.jpg){fig-alt="Bioconductor logo." fig-align="right" width="10%"}
+
+::: notes
+
+**What to say.** Bioconductor is a repository and a community of R packages for the analysis of high-throughput biological data. It began with genomics (microarrays at first) and has expanded to proteomics, single-cell, metabolomics, microbiome and more. **Impact:** it is downloaded by over 1.5 million distinct IP addresses per year (a figure from the original notes; the next slides show live numbers).
+
+~2 min.
+
+**Idea of the slide.** A first description of the Bioconductor project in three bullets, with its logo: a community-driven, global open-source project; started in 2001 in genomics; and with high impact across bioinformatics.
+
+**Teaching cues.** About 2 minutes. Ask who has installed a package with BiocManager::install(). Next: the community side.
+
+:::
+
+## Community is the key
+
+-   Training programs & workshops
+-   Community support
+-   Conferences
+
+![](figures/bioconductor-community-map.png){width="45%" fig-alt="World map with red dots marking the locations of the Bioconductor community."}
+
+::: notes
+
+**What to say.** **Bioconductor is a worldwide community of both users and developers**, which is why questions get answered and why packages keep being maintained. Tell participants where to ask for help: the Bioconductor support site and the Bioconductor Zulip chat (and, for microbiome questions, the microbiome working group at the end of the day).
+
+~2 min.
+
+**Idea of the slide.** Shows that Bioconductor is more than software. The bullets list training programs and workshops, community support, and conferences. The map is a world map with red dots at the locations of the Bioconductor community (users and developers).
+
+**Teaching cues.** About 2 minutes. Next: the software side.
+
+:::
+
+## Software
+
+-   \~2,300 R packages
+-   Review, testing, documentation
+
+```{r}
+#| label: bioc_packages
+#| eval: true
+
+# Get packages and info based on their BiocViews
+pkgs <- live_bioc_pkg_list()
+#
+pkgs[["SE"]] <- sapply(pkgs$Depends, function(x) any(grepl("summarizedexperiment", x, ignore.case = TRUE)) )
+fields <- sapply(pkgs$biocViews, function(x){
+    field <- "Other"
+    if( any(grepl("genomic|genetic|gene|genom|DNA", x, ignore.case = TRUE)) ){
+        field <- "Genomics"
+    }
+    if( any(grepl("proteomics|protein", x, ignore.case = TRUE)) ){
+        field <- "Proteomics"
+    }
+    if( any(grepl("metabolomics|metabolome|metabolite|Lipidom|massspectro", x, ignore.case = TRUE)) ){
+        field <- "Metabolomics"
+    }
+    if( any(grepl("transcripto|RNA-seq|RNA", x, ignore.case = TRUE)) ){
+        field <- "Transcriptomics"
+    }
+    if( any(grepl("immuno", x, ignore.case = TRUE)) ){
+        field <- "Immunology"
+    }
+    if( any(grepl("cytom", x, ignore.case = TRUE)) ){
+        field <- "Cytometrics"
+    }
+    if( any(grepl("microarray|chip", x, ignore.case = TRUE)) ){
+        field <- "Microarray"
+    }
+    if( any(grepl("single-cell|singlecell", x, ignore.case = TRUE)) ){
+        field <- "Single-cell"
+    }
+    if( any(grepl("metagenom|microbiome|16S|microbiota|amplicon|shotgun|microb|metatranscript|metametabolo|metaproteo", x, ignore.case = TRUE)) ){
+        field <- "Microbiome"
+    }
+    return(field)
+})
+pkgs[["Field"]] <- fields
+pkgs[pkgs[["Package"]] %in% c("mia", "miaViz", "miaSim", "iSEEtree", "HoloFoodR", "MGnifyR"), "Field"] <- "Microbiome"
+# Get download stats 
+df <- live_bioc_download_stats()
+# Subset to include only packages which BiocView we have
+df <- df[df$Package %in% pkgs$Package, ]
+# submitted <- BiocPkgTools::firstInBioc(df)
+# df <- df[df$Package %in% pkgs$Package, ] # Take into account only current packages
+pkgs <- pkgs[, c("Package", "SE", "Field")]
+# Get table that shows which package is available in each date
+dates <- df$Date |> unique()
+dates <- dates[ dates < lubridate::floor_date(Sys.time(), "month") ]
+available <- lapply(dates, function(date){
+    temp <- df[df[["Date"]] == date, ]
+    temp <- temp[match(unique(df$Package), temp$Package), ]
+    temp <- temp[["Nb_of_distinct_IPs"]] > 0 | temp[["Nb_of_downloads"]] > 0
+    temp[is.na(temp)] <- FALSE
+    temp <- as.numeric(temp)
+    return(temp)
+})
+available <- do.call(cbind, available) |> as.data.frame()
+rownames(available) <- unique(df$Package)
+colnames(available) <- dates
+#
+ind <- pkgs[match(unique(df$Package), pkgs$Package), "Field"][[1]]
+pkgs_date <- rowsum(available, group = ind)
+# Put into long format
+library(tidyverse)
+pkgs_date <- pkgs_date %>%
+    rownames_to_column("Field") %>%
+    pivot_longer(
+        cols = colnames(pkgs_date)[ !colnames(pkgs_date) %in% c("Field")], 
+        names_to = "Date",
+        values_to = "N"
+    )
+pkgs_date[["Date"]] <- as.Date(pkgs_date[["Date"]])
+
+# Create a plot that shows number of package through date
+p1 <- ggplot(pkgs_date, aes(x = Date, y = N, fill = Field)) +
+    geom_area() + theme_classic() + scale_fill_brewer(palette = "Paired") +
+    labs(x = "Year", y = "Number of packages") +
+    scale_x_date(
+        expand = c(0, 0),
+        limits = c(min(pkgs_date[["Date"]]), Sys.Date())
+    ) +
+    scale_y_continuous(expand = c(0, 0)) +
+    theme_classic(base_size = 18)
+```
+
+```{r}
+#| label: number_of_users
+#| fig-width: 15
+#| fig-alt: "Two plots. Left: stacked area chart of the number of Bioconductor packages per field over time. Right: bar chart of yearly Bioconductor downloads from distinct IPs."
+
+library(BiocPkgTools)
+library(ggplot2)
+library(scales)
+library(patchwork)
+
+df <- live_bioc_download_stats()
+df <- df[df$Package == "mia", ]
+
+years <- firstInBioc(df)[["Year"]]:as.integer(format(Sys.Date(), "%Y"))
+
+years <- 2009:as.integer(format(Sys.Date(), "%Y"))
+
+base_url <- "https://bioconductor.org/packages/stats/bioc"
+all_data <- list()
+
+for (yr in years) {
+    url <- sprintf("%s/bioc_%d_stats.tab", base_url, yr)
+    # try downloading safely
+    try({
+        df <- live_read_delim(url)
+        df$Year <- yr
+        all_data[[as.character(yr)]] <- df
+    }, silent=TRUE)
+}
+
+all_data <- do.call(rbind, all_data)
+df <- all_data[all_data[["Month"]] == "all", ]
+
+df[["date"]] <- as.Date(paste0(df[["Year"]], "-01-01"))
+
+p2 <- ggplot(df, aes(x = date, y = Nb_of_distinct_IPs)) +
+    geom_col(fill = "gray", colour = "black") +
+    scale_y_continuous(
+        labels = label_number(scale_cut = cut_si("")),
+        expand = c(0, 0)
+    ) +
+    scale_x_date(
+        expand = c(0, 0),
+        limits = c(min(df[["date"]]), Sys.Date())
+    ) +
+    labs(
+        x = NULL,
+        y = "Number of downloads from distinct IPs",
+    ) +
+    theme_classic(base_size = 18) 
+
+p1 + p2
+```
+
+::: notes
+
+**What to say.** **Popularity has grown and the range of fields is broad**; the microbiome field is rather small but growing steadily (roughly 50 packages). Bioconductor is not limited to R in spirit (there is activity in Python and Julia) but R is the main language. **What is special is the strict requirements that ensure high quality**: a review when a package is submitted (novel, relevant, works as it should, sufficient documentation), automatic testing every day, and the requirement that software be accessible, so documentation must be good.
+
+**Heads-up for the teacher:** in the right-hand panel the last bar is far higher than all the previous ones (roughly 10 million versus about 2 million before). Check the render before the session and do not over-interpret that bar; it may reflect incomplete or unusual data for the latest year.
+
+~3 min.
+
+**Idea of the slide.** Quantifies the software side. The bullets say that Bioconductor has about 2,300 R packages, each reviewed, tested and documented. The figure has two panels computed from live Bioconductor data when the slides are rendered (a cached copy is used if the web is unavailable, so exact values depend on the render date). Left: a stacked area chart, x axis time in years and y axis the number of packages, with one coloured band per field (for example Genomics, Proteomics, Metabolomics, Transcriptomics, Single-cell and Microbiome); the total height is the total number of packages, which grows steadily to over 2,000. Right: a bar chart of yearly downloads counted as distinct IP addresses for the whole repository, one bar per year.
+
+**Teaching cues.** About 3 minutes, no demo. Likely question: how do packages get in? Answer: through the review process above. Next: why data containers are the core of the software.
+
+:::
+
+## Data containers
+
+- The core of software
+- Structured, standardized way to manage complex data
+- Enables modular, efficient workflows
+
+```{r}
+#| label: data_container
+#| fig-width: 4
+#| fig-height: 2.6
+#| fig-alt: "Three nested ellipses labelled, from outside to inside, Community, Methods and Data container."
+
+# Load libraries
+library(ggplot2)
+library(ggforce)
+
+# Adjusting the text positions for better alignment
+ellipse_data <- data.frame(
+    x = c(0, 0, 0),         # Centers of ellipses
+    y = c(2, 1, 0),         # Centers of ellipses
+    a = c(4, 3, 2),         # Widths of ellipses
+    b = c(3, 2, 1),         # Heights of ellipses
+    label = c("COMMUNITY", "METHODS", "DATA CONTAINER"),  # Labels for each ellipse
+    label_y = c(4, 1.75, 0) # Adjusted vertical positions for labels
+)
+
+# Plot with adjusted labels
+ggplot() +
+    geom_ellipse(data = ellipse_data, 
+                 aes(x0 = x, y0 = y, a = a, b = b, angle = 0),
+                 color = "darkgreen", fill = "grey90", alpha = 0.7) +
+    geom_text(data = ellipse_data, 
+              aes(x = x, y = label_y, label = label), 
+              size = 5, fontface = "bold") +
+    coord_fixed() +
+    theme_void()
+```
+
+::: {.notes}
+
+**What to say.** In biology we usually have an abundance table, sample metadata, a taxonomy table, perhaps a phylogeny. **Managing these separately becomes a burden and easily leads to errors**, for example when samples are dropped from one table but not from the others. A container links the tables and data types so that they stay consistent. When everybody uses the same container, methods written by different people work together; that is why the container is at the centre.
+
+~2 min.
+
+**Idea of the slide.** Introduces the idea of a data container. The three bullets say that it is the core of the software, a structured and standardized way to manage complex data, and that it enables modular, efficient workflows. The figure shows three nested ellipses labelled from outside to inside COMMUNITY, METHODS and DATA CONTAINER: the community builds methods, and the methods are built on top of the data container.
+
+**Teaching cues.** About 2 minutes. Next: an analogy to make this concrete.
+
+:::
+
+##
+
+```{r}
+#| label: pages_and_book
+#| fig-alt: "A heap of loose paper sheets, an arrow, and a book labelled Data container."
+
+library(magick)
+
+img1 <- image_read("figures/pile_of_papers.webp")
+img2 <- image_read("figures/book.png")
+arrow <- image_blank(width = 500, height = 1000, color = "none") %>%
+  image_annotate("→", size = 200, gravity = "center", color = "black")
+
+# Combine images with the arrow
+final_image <- image_append(c(img1, arrow, img2), stack = FALSE)
+
+# Display the final image
+final_image
+```
+
+::: {.notes}
+
+**What to say.** Imagine a pile of unordered paper sheets, and then a book that holds the same pages in a structured way. **Would you rather read 100 pages from a pile of mess or from a book?** The content is the same, but the structure makes it usable.
+
+~1 min.
+
+**Idea of the slide.** An analogy in pictures: on the left a huge heap of loose paper sheets, then an arrow, and on the right a book labelled "Data container".
+
+**Teaching cues.** Ask the question to the room and wait for the (obvious) answer, about 1 minute. Next: the same idea applied to data.
+
+:::
+
+##
+
+```{r}
+#| label: data_and_data_container
+#| fig-alt: "A heap of unorganised tables, an arrow, and the TreeSummarizedExperiment diagram that links the tables in one container."
+
+library(magick)
+
+img1 <- image_read("figures/unorganized_data.webp")
+img2 <- image_read("figures/TreeSE.png")
+img2 <- image_scale(img2, "125%")
+arrow <- image_blank(width = 500, height = 1000, color = "none") |>
+  image_annotate("→", size = 200, gravity = "center", color = "black")
+
+# Combine images with the arrow
+final_image <- image_append(c(img1, arrow, img2), stack = FALSE)
+
+# Display the final image
+final_image
+```
+
+::: {.notes}
+
+**What to say.** Instead of managing tables separately you put them into a data container, here the TreeSE, in which the parts stay linked: the rows and columns of the assay tables are tied to the feature and sample information, so subsetting one subsets all. The details of the diagram follow a few slides later.
+
+~1 min.
+
+**Idea of the slide.** The same analogy applied to data: on the left a heap of unorganised tables (abundance tables, sample information and so on), then an arrow, and on the right the TreeSummarizedExperiment diagram, which shows several tables arranged and linked in one object.
+
+**Teaching cues.** About 1 minute. Next: what we need from a container for microbiome data.
+
+:::
+
+## Optimal container for microbiome data?
+
+- **Multiple assays**: seamless interlinking
+- **Hierarchical data**: supporting samples & features
+- **Side information**: extended capabilities & data types
+- **Optimized**: for speed & memory
+- **Integrated**: with other applications & frameworks
+
+::: {.notes}
+
+**What to say.** Go through the five properties and say that **these are the requirements TreeSE was designed around**. Bioconductor aims to harmonize the data format so that the same format is used across the whole ecosystem; in biological data science similar techniques are applied irrespective of the field, so a shared format saves everybody work.
+
+~2 min.
+
+**Idea of the slide.** The requirement list for a good microbiome data container, one bold phrase per bullet: multiple assays with seamless interlinking (for example counts and relative abundances side by side); hierarchical data supporting samples and features (the taxonomy and the phylogenetic tree); side information with extended capabilities and data types; optimized for speed and memory; and integrated with other applications and frameworks.
+
+**Teaching cues.** About 2 minutes. Ask participants which of the five they miss most in their current workflow. Next: the TreeSE class itself.
+
+:::
+
+## `r BiocStyle::Biocpkg("TreeSummarizedExperiment")`
+<small>[@Huang2021]</small>
+
+![](figures/TreeSE.png){fig-alt="TreeSummarizedExperiment class" fig-align="center" width=10%}
+
+::: {.notes}
+
+**What to say.** TreeSE is an **extension of SummarizedExperiment tailored to biological data science**. Go through every slot: assays, rowData, colData, rowTree, colTree and links, and mention that a TreeSE can also carry alternative experiments (further tables on the same samples, for example data agglomerated to a taxonomic rank). Because everything lives in one object, subsetting samples or features keeps all parts in sync.
+
+**Likely question:** "Why not just a data frame?" Answer: a plain table cannot hold several assays, the feature and sample annotations and the tree together while keeping them aligned.
+
+~3 min.
+
+**Idea of the slide.** Presents the TreeSummarizedExperiment class (TreeSE, Huang et al. 2021). The diagram (small on the slide, so open the full image or the OMA book if you need to show details) is the class structure: the central block holds one or more assays (tables of features by samples, such as counts); next to them are the row data (feature information such as taxonomy) and the column data (sample information); the extra parts that make it a TreeSE are the row tree and column tree (hierarchies over features and samples) and the links that connect rows and columns to tree nodes; metadata holds free-form extras.
+
+**Teaching cues.** About 3 minutes. Next: the parent class.
+
+:::
+
+## `r BiocStyle::Biocpkg("SummarizedExperiment")`
+<small>[@Huber2015]</small>
+
+```{r}
+#| label: se_field
+#| fig-alt: "Stacked area chart of the number of Bioconductor packages that depend on SummarizedExperiment, per field, over time."
+#| fig-align: "right"
+#| eval: true
+
+
+if( !require("BiocManager") ){
+    install("BiocManager")
+}
+pkgs <- c("BiocPkgTools", "lubridate", "tidyverse")
+temp <- sapply(pkgs, function(pkg){
+    if( !require(pkg, character.only = TRUE) ){
+        BiocManager::install(pkg)
+        library(pkg, character.only = TRUE)
+    }
+})
+
+# Get packages and info based on their BiocViews
+pkgs <- live_bioc_pkg_list()
+#
+pkgs[["SE"]] <- sapply(pkgs[["Depends"]], function(x) any(grepl("summarizedexperiment", x, ignore.case = TRUE)) )
+pkgs <- pkgs[pkgs[["SE"]], ]
+fields <- sapply(pkgs$biocViews, function(x){
+    field <- "Other"
+    if( any(grepl("genomic|genetic|gene|genom|DNA", x, ignore.case = TRUE)) ){
+        field <- "Genomics"
+    }
+    if( any(grepl("proteomics|protein", x, ignore.case = TRUE)) ){
+        field <- "Proteomics"
+    }
+    if( any(grepl("metabolomics|metabolome|metabolite|Lipidom|massspectro", x, ignore.case = TRUE)) ){
+        field <- "Metabolomics"
+    }
+    if( any(grepl("transcripto|RNA-seq|RNA", x, ignore.case = TRUE)) ){
+        field <- "Transcriptomics"
+    }
+    if( any(grepl("immuno", x, ignore.case = TRUE)) ){
+        field <- "Immunology"
+    }
+    if( any(grepl("cytom", x, ignore.case = TRUE)) ){
+        field <- "Cytometrics"
+    }
+    if( any(grepl("microarray|chip", x, ignore.case = TRUE)) ){
+        field <- "Microarray"
+    }
+    if( any(grepl("single-cell|singlecell", x, ignore.case = TRUE)) ){
+        field <- "Single-cell"
+    }
+    if( any(grepl("metagenom|microbiome|16S|microbiota|amplicon|shotgun|microb|metatranscript|metametabolo|metaproteo", x, ignore.case = TRUE)) ){
+        field <- "Microbiome"
+    }
+    return(field)
+})
+pkgs[["Field"]] <- fields
+pkgs[pkgs[["Package"]] %in% c("mia", "miaViz", "miaSim", "iSEEtree", "HoloFoodR", "MGnifyR"), "Field"] <- "Microbiome"
+# Get download stats 
+df <- live_bioc_download_stats()
+# Subset to include only packages which BiocView we have
+df <- df[df[["Package"]] %in% pkgs$Package, ]
+# Add field info
+df[["Field"]] <- pkgs[match(df[["Package"]], pkgs[["Package"]]), "Field"][[1]]
+# df <- df[df$Package %in% pkgs$Package, ] # Take into account only current packages
+pkgs <- pkgs[, c("Package", "SE", "Field")]
+# Get table that shows which package is available in each date
+dates <- df$Date |> unique()
+dates <- dates[ dates < floor_date(Sys.time(), "month") ]
+available <- lapply(dates, function(date){
+    temp <- df[df[["Date"]] == date, ]
+    temp <- temp[match(unique(df$Package), temp$Package), ]
+    temp <- temp[["Nb_of_distinct_IPs"]] > 0 | temp[["Nb_of_downloads"]] > 0
+    temp[is.na(temp)] <- FALSE
+    temp <- as.numeric(temp)
+    return(temp)
+})
+available <- do.call(cbind, available) |> as.data.frame()
+rownames(available) <- unique(df[["Package"]])
+colnames(available) <- dates
+#
+ind <- pkgs[match(unique(df[["Package"]]), pkgs[["Package"]]), "Field"][[1]]
+pkgs_date <- rowsum(available, group = ind)
+# Put into long format
+pkgs_date <- pkgs_date |>
+    rownames_to_column("Field") |>
+    pivot_longer(
+        cols = colnames(pkgs_date)[ !colnames(pkgs_date) %in% c("Field")], 
+        names_to = "Date",
+        values_to = "N"
+    )
+pkgs_date[["Date"]] <- pkgs_date[["Date"]] |> as.Date()
+
+# Create a plot that shows number of package through date
+p <- ggplot(pkgs_date, aes(x = Date, y = N, fill = Field)) +
+    geom_area() +
+    theme_classic(base_size = 18) +
+    scale_fill_brewer(palette = "Paired") +
+    labs(x = "Year", y = "Number of packages") +
+    scale_y_continuous(expand = c(0, 0), limits = c(0, NA))
+p
+```
+
+::: {.notes}
+
+**What to say.** **The same data container is used in many fields, so to analyse multi-omics data you need to know only one data container.** A tool written for transcriptomics can often be used directly on microbiome data stored in the same kind of object.
+
+~2 min.
+
+**Idea of the slide.** Presents SummarizedExperiment (SE, Huber et al. 2015), the parent class that TreeSE extends. The plot is a stacked area chart computed from live Bioconductor data: x axis the year, y axis the number of Bioconductor packages that list SummarizedExperiment among their dependencies, coloured by field (Genomics, Immunology, Metabolomics, Microarray, Microbiome, Proteomics, Single-cell, Transcriptomics, Other). The count grows to well over 100 packages. It only counts packages that name SE in the Depends field, so it is a lower bound of real use.
+
+**Teaching cues.** About 2 minutes. Next: getting data into the container.
+
+:::
+
+## Data import
+
+::: {.notes}
+
+**What to say.** Announce that you now look at the whole workflow and at where importing data fits in. Next: the workflow figure.
+
+Transition slide, ~30 s.
+
+**Idea of the slide.** A section-style title "Data import" with no content. The next three slides show the microbiome data science workflow figure, first whole and then zoomed in on its upper and lower parts.
+
+:::
+
+##
+
+![](figures/workflow.png){fig-alt="Microbiome data science workflow, from data generation and pre-processing through the data object to statistical analysis and results." fig-align="center" width=40%}
+
+::: {.notes}
+
+**What to say.** Give the overall picture before zooming in: **the data object is the hub between pre-processing and analysis**. The next two slides show the same image cropped so that the text becomes readable.
+
+~1 min.
+
+**Idea of the slide.** The full microbiome data science workflow figure from the OMA book, shown small. It reads from top to bottom in labelled bands: data generation (study system, sample collection, sequencing, raw data), pre-processing (reads processed into abundance tables, taxonomic or functional mapping, tree construction), the data object (a TreeSummarizedExperiment holding the abundance table, taxonomy, tree and sample metadata), data processing, statistical analysis (descriptive analysis, alpha diversity, beta diversity, differential abundance) and results (report rendering with Quarto, sharing the results in an open and reproducible way).
+
+**Teaching cues.** About 1 minute. Next: zoom in on the upper part.
+
+:::
+
+##
+
+![](figures/workflow.png){style="width:140%; height:560px; object-fit:cover; object-position:top;" fig-alt="Upper part of the microbiome data science workflow: data generation, pre-processing and the data object." fig-align="center"}
+
+::: {.notes}
+
+**What to say.** Walk down the bands: samples are collected and sequenced, the raw reads are processed outside R with tools of your choice into an abundance table with taxonomy (and sometimes a tree), and then the result is imported into R and stored in a TreeSE with the sample metadata. **Importing is the step where the data enters the Bioconductor world**; everything before it is generation and pre-processing.
+
+~1 min.
+
+**Idea of the slide.** The same workflow figure, enlarged and cropped to its upper part: data generation, pre-processing and the data object. The bottom of the slide is cut off on purpose.
+
+**Teaching cues.** About 1 minute. Next: zoom in on the lower part.
+
+:::
+
+##
+
+![](figures/workflow.png){style="width:120%; height:560px; object-fit:cover; object-position:bottom;" fig-alt="Lower part of the microbiome data science workflow: data processing, statistical analysis and results."}
+
+::: {.notes}
+
+**What to say.** **mia is for this downstream analysis**: once the data are in a TreeSE, mia and its companions do the descriptive analysis, diversity estimation, comparison between groups and visualization, and the final report can be rendered with Quarto to keep it reproducible. Mention that the pre-processing steps above are done by other tools.
+
+~1 min.
+
+**Idea of the slide.** The same workflow figure cropped to the lower part: statistical analysis (descriptive analysis, alpha diversity, beta diversity, differential abundance) and the results band (reporting with Quarto, sharing results openly).
+
+**Teaching cues.** About 1 minute. Next: how data gets in.
+
+:::
+
+## Importers and converters
+
+- `mia` includes importers and converters for standard data formats
+  - Importer: Import file
+  - Converter: Convert R object to other format
+- You can also create `TreeSE` object manually
+
+::: {.notes}
+
+**What to say.** Importers exist for common formats such as BIOM, QIIME 2 and MetaPhlAn or HUMAnN output, and converters for example to and from phyloseq objects; exact function names change between releases, so look them up in the OMA book. **If you have only csv or Excel tables, you can build the TreeSE by hand** from an abundance table, a sample table and a feature table; just make sure the row and column names match.
+
+~2 min.
+
+**Idea of the slide.** Explains the two directions of moving data. The mia package includes importers (read a file into R and build a TreeSE) and converters (turn an R object into another format, for example for use in a package that expects a different class). The third bullet says that you can also create a TreeSE manually.
+
+**Teaching cues.** About 2 minutes; if time allows, show one importer call in the tutorial. Likely question: "Can I import my own data?" Answer: yes, with an importer for your format or manually from tables. Next: the mia package and the tabular analysis block.
+
+:::
+
+# (10:45-12:45) Tabular data analysis for microbiomes & incorporating hierarchical side information {.smaller}
+
+::: {.notes}
+
+**What to say.** This is the main hands-on block: participants work through the interactive tutorial on single-table microbiome analysis and on using the taxonomy and phylogeny (hierarchical side information) in the analysis. Keep lecture time short here. Next: the mia package.
+
+Section 3 divider, 10:45-12:45 (two hours after the coffee break).
+
+**Idea of the slide.** A section title covering two timetable rows: tabular data analysis for microbiomes (10:45-11:45) and incorporating hierarchical side information (11:45-12:45).
+
+:::
+
+## Microbiome Analysis (`r BiocStyle::Biocpkg("mia")`)
+
+```{r}
+#| label: mia_stats
+#| eval: true
+
+library(BiocPkgTools)
+
+perc <- live_bioc_pkg_rank("mia")
+perc <- paste0(perc, "%")
+
+df <- live_bioc_download_stats()
+df <- df[df$Package == "mia", ]
+
+years <- firstInBioc(df)[["Year"]]:as.integer(format(Sys.Date(), "%Y"))
+
+base_url <- "https://bioconductor.org/packages/stats/bioc/mia"
+all_data <- list()
+
+for (yr in years) {
+    url <- sprintf("%s/mia_%d_stats.tab", base_url, yr)
+    # try downloading safely
+    try({
+        df <- live_read_delim(url)
+        df$Year <- yr
+        all_data[[as.character(yr)]] <- df
+    }, silent=TRUE)
+}
+
+all_data <- do.call(rbind, all_data)
+df <- all_data[all_data[["Month"]] == "all", ]
+
+last_year <- sort(df[["Year"]])[ which(sort(df[["Year"]]) == as.integer(format(Sys.Date(), "%Y")))-1 ]
+
+num_downloads <- df[df[["Year"]] == last_year, "Nb_of_distinct_IPs"]
+num_downloads <- floor(num_downloads / 1000) * 1000
+
+num_downloads <- paste0(format(num_downloads, big.mark = ","))
+```
+
+-   Microbiome data science ecosystem
+-   "Downstream", statistical analysis
+-   \> `r if(exists("num_downloads")) num_downloads else "*ERROR*"` yearly downloads from distinct IPs (top `r if(exists("perc")) perc else "*ERROR*"` in Bioconductor)
+
+::: {style="text-align: right;"}
+<img src="figures/BioconductorSticker1.png" alt="Bioconductor sticker" width="150" style="margin-left: 10px;"/> <img src="figures/mia_logo.png" alt="mia logo" width="150"/>
+:::
+
+::: notes
+
+**What to say.** **Within Bioconductor a microbiome data science ecosystem has been developed**, aimed at downstream analysis (after the pre-processing), aligned with and tightly linked to the broader Bioconductor ecosystem. Because mia works on the TreeSE container, everything else in Bioconductor that accepts SE-type objects can be combined with it.
+
+~2 min.
+
+**Idea of the slide.** Introduces mia (Microbiome Analysis). Bullets: it is the microbiome data science ecosystem; it is for downstream statistical analysis; and it has more than a certain number of yearly downloads from distinct IP addresses, placing it in the top few percent of Bioconductor packages. The figure and rank (">15,000 yearly downloads, top 6.81%" at the last render) are computed live when the slides are rendered, so the numbers on your screen may differ. The logos are the Bioconductor sticker and the mia sticker.
+
+**Teaching cues.** About 2 minutes. Next: the wider set of tools.
+
+:::
+
+## Community-driven ecosystem of tools {.smaller}
+
+::::: columns
+::: {.column width="70%"}
+-   `r BiocStyle::Biocpkg("mia")` (Data analysis)
+-   `r BiocStyle::Biocpkg("miaViz")` (Visualization)
+-   `r BiocStyle::Biocpkg("miaSim")` (Simulation)
+-   [miaTime](https://github.com/microbiome/miaTime) (Time series analysis)
+-   `r BiocStyle::Biocpkg("miaDash")` (Graphical user interface)
+-   `r BiocStyle::Biocpkg("iSEETree")` (Interactive visualization)
+-   [Expanded by independent developers](https://microbiome.github.io/OMA/docs/devel/pages/miaverse.html#sec-packages)
+:::
+
+::: {.column width="30%"}
+![](https://raw.githubusercontent.com/microbiome/mia/refs/heads/devel/man/figures/mia_logo.png){fig-alt="mia logo." width="20%"} ![](https://raw.githubusercontent.com/EBI-Metagenomics/MGnifyR/refs/heads/devel/man/figures/mgnifyr_logo.png){fig-alt="MGnifyR logo." width="20%"} ![](https://raw.githubusercontent.com/EBI-Metagenomics/HoloFoodR/refs/heads/devel/man/figures/holofoodr_logo.png){fig-alt="HoloFoodR logo." width="20%"} ![](https://raw.githubusercontent.com/Bioconductor/BiocStickers/refs/heads/devel/iSEE/iSEE.png){fig-alt="iSEE logo." width="20%"} ![](https://raw.githubusercontent.com/Bioconductor/BiocStickers/refs/heads/devel/MultiAssayExperiment/MultiAssayExperiment.png){fig-alt="MAE logo." width="20%"} ![](https://raw.githubusercontent.com/Bioconductor/BiocStickers/refs/heads/devel/SummarizedExperiment/SummarizedExperiment.png){fig-alt="SE logo." width="20%"} ![](https://raw.githubusercontent.com/Bioconductor/BiocStickers/refs/heads/devel/SingleCellExperiment/SingleCellExperiment.png){fig-alt="SCE logo." width="20%"} ![](https://raw.githubusercontent.com/Bioconductor/BiocStickers/refs/heads/devel/scater/scater.png){fig-alt="scater logo." width="20%"} ![](https://pbs.twimg.com/media/FDNU5KgWYAcnU8w.jpg){fig-alt="benchdamic logo." width="20%"} ![](https://netcomi.de/logo.png){fig-alt="netcomi logo." width="20%"} ![](https://raw.githubusercontent.com/statdivlab/radEmu/refs/heads/main/man/figures/logo.png){fig-alt="radEmu logo." width="20%"} ![](https://mikelove.github.io/assets/DESeq2.png){fig-alt="DESeq2 logo." width="20%"} ![](https://avatars.githubusercontent.com/u/18152373?s=280&v=4){fig-alt="Biobakery logo." width="20%"} ![](https://raw.githubusercontent.com/thomazbastiaanssen/anansi/refs/heads/devel/man/figures/anansi_hex.png){fig-alt="anansi logo." width="20%"}
+:::
+:::::
+
+::: notes
+
+**What to say.** **The ecosystem is community-driven**: mia provides the basic operations in microbiome data analysis and miaViz the methods for visualization; other packages are developed by independent developers who have started to support the ecosystem by making their tools work on the same container. Do not describe each logo; just say that both mia-family and general Bioconductor packages are in the grid.
+
+~2 min.
+
+**Idea of the slide.** A map of the ecosystem. The list names mia (data analysis), miaViz (visualization), miaSim (simulation), miaTime (time series analysis), miaDash (graphical user interface), iSEEtree (interactive visualization) and the packages written by independent developers. On the right is a grid of logos of related packages, for example MGnifyR and HoloFoodR (data access), iSEE, MultiAssayExperiment, SummarizedExperiment, SingleCellExperiment, scater, DESeq2, NetCoMi, radEmu, benchdamic, biobakery and anansi.
+
+**Teaching cues.** About 2 minutes. Next: the online book.
+
+:::
+
+## Orchestrating Microbiome Analysis with Bioconductor
+
+-   Resources and tutorials for microbiome analysis
+-   Community-built best practices
+-   Open to contributions!
+
+::: callout-tip
+## Go to the Orchestrating Microbiome Analysis (OMA) online book
+
+[microbiome.github.io/OMA](https://microbiome.github.io/OMA/docs/devel/){preview-link="true"}
+:::
+
+::: notes
+
+**What to say.** To support users and to collect best practices, there is an online book. **It is the main reference of the workshop and the place to look for anything we cannot cover today.** Click the link to show it, then close the preview and mention that everyone can contribute fixes and chapters.
+
+~1 min.
+
+**Idea of the slide.** Points to the OMA online book. The bullets say that it offers resources and tutorials for microbiome analysis, community-built best practices, and that it is open to contributions. The green box has a link that opens the book in a preview window inside the slide.
+
+**Teaching cues.** About 1 minute, optionally a short live look at the table of contents. Next: lunch, then programmatic data access.
+
+:::
+
+# (13:45-14:30) Programmatic access to hologenome data collections
+
+::: {.notes}
+
+**What to say.** Goal of the block: learn how to get hologenome data into R programmatically, i.e. by code, instead of downloading files by hand. Next: the available resources.
+
+Section 4 divider, 13:45-14:30 (after lunch).
+
+**Idea of the slide.** A section title with no other content.
+
+:::
+
+## Several resources provide microbiome multi-omics data
+
+- `r BiocStyle::Biocpkg("HoloFoodR")`
+- `r BiocStyle::Biocpkg("curatedMetagenomicData")` (only metagenomics)
+- [microbiome-metabolome-curated-data repository](https://github.com/borenstein-lab/microbiome-metabolome-curated-data/tree/main)
+- HuMMANet [@Verma2026]
+
+::: {.notes}
+
+**What to say.** **Point out which resources contain more than one omics layer**: curatedMetagenomicData has only metagenomics, while the others pair the microbiome with other layers such as metabolomics or host data. All are meant to be accessed with code, which makes analyses reproducible.
+
+~3 min.
+
+**Idea of the slide.** A list of resources from which microbiome multi-omics data can be fetched: HoloFoodR (R access to the HoloFood data, a host plus microbiome data collection), curatedMetagenomicData (a curated collection of metagenomics data, only metagenomics), the microbiome-metabolome curated data repository (a GitHub repository by the Borenstein lab with paired microbiome and metabolome datasets), and HuMMANet (Verma et al. 2026, a harmonized cross-study resource of human gut microbiome-metabolome associations, preprint).
+
+**Teaching cues.** About 3 minutes; the hands-on work follows in the tutorial. Next: multi-table data structures.
+
+:::
+
+# (14:30-15:15) Multi-table data structures
+
+::: {.notes}
+
+**What to say.** Goal of the block: handle several experiments, each with its own samples and features, in one object. Next: MultiAssayExperiment.
+
+Section 5 divider, 14:30-15:15.
+
+**Idea of the slide.** A section title with no other content.
+
+:::
+
+## `r BiocStyle::Biocpkg("MultiAssayExperiment")`
+<small>[@ramos2017]</small>
+
+- For more complex sample mapping
+
+![](figures/MultiAssayExperiment.png){fig-alt="MultiAssayExperiment class diagram" fig-align="center" width=10%}
+
+::: {.notes}
+
+**What to say.** TreeSE already supports linking multiple experiments (as alternative experiments), but MAE allows more flexibility. **TreeSE requires a one-to-one mapping of samples, whereas in real studies samples are often missing from some experiments** (for example a patient has a metagenome but no metabolome, or a person gave several samples). The sample map handles this.
+
+~3 min.
+
+**Idea of the slide.** Presents MultiAssayExperiment (MAE, Ramos et al. 2017). The bullet says it is for more complex sample mapping. The diagram shows the parts: a list of experiments (several assays, each with its own samples and features), the column data holding information on the subjects (patients), and a sample map that links the samples (observations) of each experiment to the subjects.
+
+**Teaching cues.** About 3 minutes. Remind people that a break follows at 15:15. Next: integration methods.
+
+:::
+
+# (15:30-17:00) Methods for taxonomic, functional, and host omic integration
+
+::: {.notes}
+
+**What to say.** This block moves from data structures to analysis methods that integrate taxonomic, functional and host omic layers. Next: a benchmark that organizes the methods.
+
+Section 6 divider, 15:30-17:00 (90 min, after the coffee break).
+
+**Idea of the slide.** A section title with no other content.
+
+:::
+
+##
+
+_A systematic benchmark of integrative strategies for microbiome-metabolome data_ [@mangnier2025]
+
+```{r table-methods, echo=FALSE}
+library(knitr)
+
+methods_table <- data.frame(
+  `Aim` = c(
+    "Global associations",
+    "Data summarization",
+    "Individual associations",
+    "Feature selection"
+  ),
+  `Method` = c(
+    "Mantel",
+    "RDA",
+    "MiRKAT",
+    "CODA-LASSO"
+  )
+)
+
+kable(
+  methods_table,
+  align = c("l", "l", "l"),
+  caption = "Multi-omics statistical approaches"
+)
+```
+
+::: {.notes}
+
+**What to say.** **Methods answer different aims**, so first decide what you want to know. Global association asks whether two layers are related at all; data summarization (RDA, redundancy analysis, a constrained ordination) finds the main axes shared between layers; individual associations test specific features or a profile against a variable; feature selection picks the few features that matter (CODA-LASSO combines compositional data analysis with LASSO regression).
+
+**Heads-up for the teacher:** the following slides cover Mantel and MiRKAT but there is no slide for RDA or CODA-LASSO, so describe them in a sentence from this table if asked.
+
+~2 min.
+
+**Idea of the slide.** Introduces the map of methods. The heading cites the benchmark "A systematic benchmark of integrative strategies for microbiome-metabolome data" (Mangnier et al. 2025). The table, titled "Multi-omics statistical approaches", has two columns, Aim and Method: global associations (Mantel), data summarization (RDA), individual associations (MiRKAT) and feature selection (CODA-LASSO).
+
+**Teaching cues.** About 2 minutes. Next: the Mantel test.
+
+:::
+
+## Mantel test
+
+**Question:** Are two omics datasets related?
+
+- Compares **distance matrices**
+- Tests for a **global association** between omics layers
+
+::: notes
+
+**What to say.** **The Mantel test asks whether samples that are similar in one omics dataset are also similar in another.** You compute a sample-by-sample distance matrix for each layer (for example Bray-Curtis for the microbiome and Euclidean for metabolites), correlate the two matrices, and assess significance by permuting the sample labels. A significant result says that the layers are globally related, not which features drive it.
+
+**Pitfalls and questions.** The result depends on the chosen distances. "Which features are responsible?" It cannot say; use the individual association methods next.
+
+~3 min.
+
+**Idea of the slide.** One method per slide, in the same format: a question and two bullets. The Mantel test answers "Are two omics datasets related?". It compares distance matrices and tests for a global association between omics layers.
+
+**Teaching cues.** About 3 minutes. Next: MiRKAT.
+
+:::
+
+## Microbiome Regression-based Kernel Association Test (MiRKAT)
+
+**Question:** Is a pathway associated with the global microbiome profile?
+
+- Represents microbiome **similarity between samples**
+- Tests its association with a **pathway**
+
+::: notes
+
+**What to say.** **MiRKAT uses a kernel to represent similarity between microbiome profiles** (a kernel is a similarity matrix derived from a distance such as UniFrac or Bray-Curtis). It therefore tests the microbiome at a global level, as one multivariate object, rather than testing individual taxa one by one; this gains power when the signal is spread over many taxa. Here the variable tested is a pathway, for example a metabolic pathway measured in another omics layer.
+
+~3 min.
+
+**Idea of the slide.** The Microbiome Regression-based Kernel Association Test (MiRKAT) answers "Is a pathway associated with the global microbiome profile?" It represents microbiome similarity between samples and tests its association with a pathway.
+
+**Teaching cues.** About 3 minutes. Likely question: "How is it different from Mantel?" Answer: MiRKAT is a regression-based test of one variable against the whole microbiome, while Mantel compares two full distance matrices. Next: pairwise association.
+
+:::
+
+## Pairwise association
+
+**Question:** Which features are associated?
+
+- Tests **feature–feature associations**
+- Can reveal candidate biological interactions
+
+::: notes
+
+**What to say.** **Rather than asking whether the two datasets are globally related, pairwise methods identify specific associations between features**, for example each taxon against each metabolite, typically with correlation or regression and a correction for multiple testing, because thousands of pairs are tested. The output is a ranked list of candidate links that can be followed up experimentally.
+
+**Pitfall (limitation):** pairwise associations consider features individually and do not account for the role of microbes within the broader microbial network, so indirect and compositional effects can produce spurious links.
+
+~3 min.
+
+**Idea of the slide.** Pairwise association answers "Which features are associated?" It tests feature-feature associations and can reveal candidate biological interactions.
+
+**Teaching cues.** About 3 minutes. Next: joint RPCA.
+
+:::
+
+## Joint robust principal component analysis (joint RPCA) [@CordazzoVargas2026] {.smaller}
+
+**Question:** What are the main shared patterns?
+
+1. **Denoise:** learn a lower-dimensional representation (samples × dimensions)
+2. **PCA:** find components that **capture maximum variance**
+3. **Visualize:** samples in **PCA space** and identify the **loadings driving the variation**
+
+::: notes
+
+**What to say.** **Joint RPCA first denoises each data layer by approximating it in a lower dimensional space, allowing layer-specific weights.** The resulting representations are then combined and PCA is applied to obtain a shared low-dimensional space. A scatter plot of the first components shows how samples relate across the integrated omics data, and the loadings tell which features of each layer define the axes.
+
+~4 min.
+
+**Idea of the slide.** Joint robust principal component analysis (joint RPCA, Cordazzo Vargas et al. 2026) answers "What are the main shared patterns?" The three numbered steps are: (1) denoise by learning a lower-dimensional representation (samples by dimensions); (2) PCA, finding components that capture the maximum variance; (3) visualize the samples in PCA space and identify the loadings (features) driving the variation.
+
+**Teaching cues.** About 4 minutes; this is the most technical slide of the section, so slow down. Define loadings as the weights of the features on a component. Likely question: "How does it handle compositional data?" Answer: it is designed for it (robust methods of this family work on log-ratio-type transformed data); see the paper for details. Next: machine learning approaches.
+
+:::
+
+## Integrated machine learning for multi-omics prediction and classification [@mallick2024]
+
+::: {.notes}
+
+**What to say.** The earlier methods describe or test associations; this is the **supervised counterpart**: use the layers together to predict an outcome (for example disease status) or classify samples. Introduce the question of how to combine the layers in a prediction model.
+
+~1 min.
+
+**Idea of the slide.** A title-only slide citing Mallick et al. (2024), "An integrated Bayesian framework for multi-omics prediction and classification". It opens a short sub-topic on machine learning with several omics layers.
+
+**Teaching cues.** About 1 minute. Next: fusion strategies.
+
+:::
+
+## Multi-omics data fusion {.smaller}
+
+:::: {.columns}
+
+::: {.column width="35%"}
+![](figures/IL.png){width="100%" fig-alt="Diagram of early, intermediate and late data fusion techniques for multi-omics machine learning."}
+:::
+
+::: {.column width="65%"}
+
+- **Early fusion:** Concatenate the different data tables into a single table and train one machine-learning model on the combined features.
+
+- **Intermediate fusion:** Train separate models for each omics layer and then use a meta-model to combine the information or predictions from these models. This approach can often capture complementary information more flexibly than simple early or late fusion.
+
+- **Late fusion:** Train a separate model for each omics layer and combine their predictions, for example by averaging or weighting them.
+
+:::
+
+::::
+
+::: notes
+
+**What to say.** The three strategies differ in **where in the pipeline the layers are combined**: at the input (early), in the middle (intermediate) or at the output (late). Early fusion is simple but needs the layers on a comparable scale and suffers when one layer has many more features. Late fusion lets each layer have its own model type and tolerates missing layers.
+
+**Heads-up for the teacher:** the slide describes intermediate fusion as separate models plus a meta-model; in the wider literature intermediate fusion often means learning a joint representation, and a meta-model is also called stacking, so definitions differ between papers.
+
+~3 min.
+
+**Idea of the slide.** On the left a diagram of early, intermediate and late data fusion for multi-omics machine learning (small on the slide); on the right three bullets. **Early fusion:** concatenate the data tables into a single table and train one model on the combined features. **Intermediate fusion:** train separate models for each layer and use a meta-model to combine the information or predictions of these models. **Late fusion:** train a separate model per layer and combine their predictions, for example by averaging or weighting.
+
+**Teaching cues.** About 3 minutes. Ask: which strategy would you choose if the layers differ greatly in size? Next: other approaches.
+
+:::
+
+# (17:00-17:30) Q&A and closing session
+
+::: {.notes}
+
+**What to say.** Wrap up the day, take questions and point to further reading. Next: other approaches.
+
+Section 7 divider, 17:00-17:30.
+
+**Idea of the slide.** A section title with no other content.
+
+:::
+
+## Other approaches
+
+- **Anansi** tests biologically informed pairwise associations [@bastiaanssen2023].
+
+- **Multi-Omics Factor Analysis (MOFA)** finds shared and layer-specific latent factors [@argelaguet2020].
+
+- **DIABLO**, implemented in mixOmics, identifies multi-omics features that discriminate groups [@rohart2017].
+
+::: notes
+
+**What to say.** These are pointers, not a lesson: the three correspond to the aims we have seen (association, summarization, supervised feature selection). Say that all three are described in the OMA book and have R implementations.
+
+~2 min.
+
+**Idea of the slide.** Three more methods that participants may meet: **Anansi** tests biologically informed pairwise associations (Bastiaanssen et al. 2023), i.e. only pairs of features that are linked by prior knowledge such as enzymes and metabolites; **Multi-Omics Factor Analysis (MOFA)** finds shared and layer-specific latent factors (Argelaguet et al. 2020); **DIABLO**, implemented in the mixOmics package, identifies multi-omics features that discriminate groups (Rohart et al. 2017).
+
+**Teaching cues.** About 2 minutes. Next: closing.
+
+:::
+
+## Thank you for your time!
+
+**Join us!**
+
+- OMA book: [bioconductor.org/books/release/OMA/](https://bioconductor.org/books/release/OMA/)
+
+- Discussion forums: Bioconductor Zulip
+
+- Microbiome working group
+
+![](figures/mia_logo.png){fig-alt="mia logo" fig-align="right"}
+
+::: {.notes}
+
+**What to say.** **Return to the two opening questions** and ask participants what they will use first on their own data. Point to the OMA book, Zulip and the working group for continuing support, and invite them to contribute. Thank the audience and the co-organisers.
+
+~3 min.
+
+**Idea of the slide.** The closing slide with the invitation to join: the OMA book (bioconductor.org/books/release/OMA/), the discussion forum (Bioconductor Zulip) and the microbiome working group, with the mia logo.
+
+**Teaching cues.** About 3 minutes, then open the floor for questions (the rest of the closing block). Keep the References slide ready for source questions.
+
+:::
+
+## References
+
+::: {.notes}
+
+**What to say.** Leave it up during questions if someone asks for a source. Teaching cue: this is the last slide, there is no further transition.
+
+**Idea of the slide.** The reference list of all citations used in the slides, generated automatically from the bibliography. It runs onto a second page because it is long. No need to present it.
+
+:::

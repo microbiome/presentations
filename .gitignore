@@ -1,0 +1,14 @@
+/_site/
+/.quarto/
+/.Rproj.user/
+*_files/
+*_cache/
+*.rmarkdown
+*.quarto_ipynb
+.Rhistory
+.RData
+**/*.quarto_ipynb
+/slides/*_output/
+/slides/*_cache/
+/posters/
+presentations.Rproj

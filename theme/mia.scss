@@ -1,0 +1,291 @@
+/*-- scss:defaults --*/
+
+// Compile-time defaults (light). Colours that must switch between light and dark are
+// overridden below with the CSS variables from tokens.css, so keep brand values there.
+$bioc-blue:  #1a81c2;
+$bioc-green: #87b13f;
+$mia-brown:  #704214;
+
+$font-family-sans-serif: ui-sans-serif, "Inter", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+$presentation-heading-font: $font-family-sans-serif;
+$presentation-heading-font-weight: 700;
+$presentation-heading-color: #16222d;
+$presentation-h2-font-size: 1.5em;
+$body-bg: #ffffff;
+$body-color: #16222d;
+$link-color: $bioc-blue;
+$callout-color-tip: $bioc-green;
+
+/*-- scss:rules --*/
+
+// ---- Colour modes: the reveal.js variables follow the shared tokens --------------------------------------------
+:root {
+  --r-background-color: var(--bg);
+  --r-main-color: var(--ink);
+  --r-heading-color: var(--ink);
+  --r-link-color: var(--link);
+  --r-link-color-hover: var(--green-ink);
+  --r-selection-background-color: var(--blue);
+  --r-selection-color: #fff;
+}
+html, body, .reveal-viewport { background-color: var(--bg) !important; color: var(--ink); }
+// Brand signature: blue, green and brown stripe across the top of every slide
+body::before { content: ""; position: fixed; top: 0; left: 0; right: 0; height: 7px; background: var(--brand-stripe); z-index: 25; }
+@media print { body::before { display: none; } }
+.reveal .progress { color: var(--blue); height: 6px; }
+.reveal, .reveal .slides section, .reveal h1, .reveal h2, .reveal h3, .reveal h4 { color: var(--ink); }
+.reveal a { color: var(--link); }
+.reveal strong, .reveal b { color: inherit; }
+
+// ---- Titles --------------------------------------------------------------------------------------------------
+.reveal h2 {
+  letter-spacing: -0.01em;
+  padding-bottom: 0.2em;
+  margin-bottom: 0.6em;
+  position: relative;
+}
+.reveal h2::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 2.2em;
+  height: 5px;
+  border-radius: 3px;
+  background: var(--brand-stripe);
+}
+.reveal h2:empty::after { display: none; }
+.reveal .slides section.has-dark-background h1,
+.reveal .slides section.has-dark-background h2,
+.reveal .slides section.has-dark-background h3,
+.reveal .slides section.has-dark-background p,
+.reveal .slides section.has-dark-background li { color: #fff; }
+.reveal .slides section.has-dark-background h2::after { background: rgba(255, 255, 255, .7); }
+.reveal .slides section.has-dark-background a { color: #fff; text-decoration: underline; }
+
+.reveal .slides section#title-slide h1.title { font-size: 2.2em; hyphens: manual; overflow-wrap: normal; }
+.reveal .slides section#title-slide { padding-bottom: 2.4em; box-sizing: border-box; }
+.reveal .slides section#title-slide h1.title::after {
+  content: ""; display: block; width: 3.2em; height: 7px; margin: 0.35em auto 0.2em; border-radius: 4px;
+  background: var(--brand-stripe);
+}
+.reveal .slides section#title-slide .subtitle { color: var(--blue-ink); font-weight: 600; }
+.reveal .slides section#title-slide .author,
+.reveal .slides section#title-slide .date { color: var(--muted); font-size: 0.6em; }
+
+// ---- Text ----------------------------------------------------------------------------------------------------
+.reveal ul li::marker { color: var(--blue); }
+.reveal ol li::marker { color: var(--green); font-weight: 700; }
+.reveal blockquote {
+  border-left: 5px solid var(--green);
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: none;
+  font-style: normal;
+  padding: 0.4em 0.8em;
+}
+.reveal hr { border-color: var(--line); }
+.reveal .footer, .reveal .footer a { color: var(--muted); font-size: 1em; font-weight: 600; }
+// Footer and slide number stay readable on dark or coloured slide backgrounds
+.reveal.has-dark-background .footer, .reveal.has-dark-background .footer a,
+.reveal.has-dark-background .slide-number { color: rgba(255, 255, 255, .92); }
+.reveal.has-light-background .footer, .reveal.has-light-background .footer a,
+.reveal.has-light-background .slide-number { color: #16222d; }   // e.g. on the brand-green dividers, in either mode
+// Keep content clear of the footer line
+.reveal .slides section { padding-bottom: 1.2em; box-sizing: border-box; }
+.reveal .slides section .caption, .reveal .slides section figcaption { font-size: 0.6em; color: var(--muted); }
+.reveal .slide-number { color: var(--muted); background: transparent; }
+.reveal #refs { font-size: 0.7em; }
+
+// ---- Code ----------------------------------------------------------------------------------------------------
+.reveal pre, .reveal pre.sourceCode, .reveal code.sourceCode { background: var(--surface); color: var(--ink); }
+.reveal pre {
+  box-shadow: none; border: 1px solid var(--line); border-left: 5px solid var(--blue); border-radius: 8px;
+  line-height: 1.45; margin: 0.5em 0; width: 100%; box-sizing: border-box;
+}
+.reveal :not(pre) > code { background: var(--surface); color: var(--brown-ink); border-radius: 4px; padding: 0.05em 0.3em; }
+.reveal pre { font-size: max(0.55em, 18px); }     // a floor so code stays readable in dense or "smaller" decks
+.reveal pre code, .reveal pre.sourceCode code, .reveal .cell-output pre code {
+  white-space: pre-wrap; overflow-wrap: anywhere;
+  max-height: 520px; background: transparent !important; color: var(--ink); padding: 0.55em 0.8em;
+  scrollbar-width: thin; scrollbar-color: var(--line) transparent;
+}
+// Output of code: the same card, with the green accent, so input and output are told apart at a glance
+.reveal .cell-output pre, .reveal .cell-output-stdout pre, .reveal .cell-output-stderr pre {
+  background: var(--surface); border: 1px solid var(--line); border-left: 5px solid var(--green);
+}
+.reveal pre.sourceCode code > span > a:first-child::before { color: var(--muted); opacity: .6; }   // line numbers
+.reveal div.sourceCode { background: transparent; border: 0; box-shadow: none; margin: 0.5em 0; padding: 0; border-radius: 8px; }
+.reveal div.sourceCode pre { margin: 0; }
+.reveal pre.sourceCode code span { color: var(--ink); }
+.reveal pre.sourceCode code span.kw, .reveal pre.sourceCode code span.cf, .reveal pre.sourceCode code span.fu,
+.reveal pre.sourceCode code span.dt, .reveal pre.sourceCode code span.im { color: var(--code-kw); }
+.reveal pre.sourceCode code span.st, .reveal pre.sourceCode code span.ss, .reveal pre.sourceCode code span.vs,
+.reveal pre.sourceCode code span.ch, .reveal pre.sourceCode code span.sc { color: var(--code-str); }
+.reveal pre.sourceCode code span.dv, .reveal pre.sourceCode code span.fl, .reveal pre.sourceCode code span.bn,
+.reveal pre.sourceCode code span.cn { color: var(--code-num); }
+.reveal pre.sourceCode code span.op { color: var(--brown-ink); }
+.reveal pre.sourceCode code span.co, .reveal pre.sourceCode code span.do, .reveal pre.sourceCode code span.an,
+.reveal pre.sourceCode code span.cv, .reveal pre.sourceCode code span.in { color: var(--code-com); font-style: italic; }
+
+// ---- Tables --------------------------------------------------------------------------------------------------
+.reveal table { border-collapse: collapse; color: var(--ink); }
+.reveal table thead th { background: var(--blue); color: #fff; border: none; }
+.reveal table td, .reveal table th { border-bottom: 1px solid var(--line); padding: 0.2em 0.5em; }
+.reveal table { font-size: 0.8em; }
+.reveal table tbody tr:nth-child(even) { background: var(--surface); }
+
+// ---- Images --------------------------------------------------------------------------------------------------
+// Plots and screenshots are drawn on white, so they get a white card in dark mode instead of
+// a harsh patch; logos keep their transparency.
+.reveal .slides img { border-radius: 4px; }
+.reveal .slides .no-round img { border-radius: 0; }
+// Anything that is not a (hex) logo or sticker gets a white card in dark mode, so black-on-transparent
+// figures, screenshots and white-background plots stay legible. Opt out with {.no-card}.
+$no-card: ':not(.slide-logo):not(.no-card):not([src*="sticker" i]):not([src*="mia_logo"]):not([src*="mgnifyr_logo"]):not([src*="holofoodr_logo"]):not([src*="githubusercontent"][src*="_logo"])';
+:root[data-theme="dark"] .reveal .slides img#{$no-card} { background: #fff; box-shadow: 0 0 0 0.18em #fff; border-radius: 6px; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .reveal .slides img#{$no-card} { background: #fff; box-shadow: 0 0 0 0.18em #fff; border-radius: 6px; }
+}
+.logo-strip img { background: none !important; box-shadow: none !important; }
+
+// ---- Callouts ------------------------------------------------------------------------------------------------
+// Brand-coloured callouts that read well in both modes. In reveal.js decks Quarto builds them as
+// .callout > .callout-body > (.callout-title, .callout-content): the title is the tinted bar.
+.reveal .callout { --accent: var(--blue); background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-left: 6px solid var(--accent) !important; }
+.reveal .callout-tip { --accent: var(--green); }
+.reveal .callout-warning, .reveal .callout-caution, .reveal .callout-important { --accent: var(--brown); }
+.reveal .callout .callout-title, .reveal .callout .callout-header {
+  background-color: color-mix(in srgb, var(--accent) 26%, var(--bg)) !important;
+  color: var(--ink) !important;
+}
+.reveal .callout .callout-title *, .reveal .callout .callout-header *,
+.reveal .callout .callout-title p, .reveal .callout .callout-title strong { color: var(--ink) !important; }
+:root[data-theme="dark"] .reveal .callout .callout-icon::before { filter: invert(1); }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .reveal .callout .callout-icon::before { filter: invert(1); }
+}
+.reveal .callout .callout-body, .reveal .callout .callout-content, .reveal .callout.callout-style-default .callout-body {
+  background: var(--surface); color: var(--ink);
+}
+
+// ---- Reusable components ---------------------------------------------------------------------------------------
+// Call-to-action link ("next" pointers)
+.cta a {
+  display: inline-block;
+  background: var(--blue);
+  color: #fff !important;
+  border-radius: 999px;
+  padding: 0.25em 1em;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+// Hex-sticker grid
+.sticker-grid p { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.2em; margin: 0; }
+.sticker-grid img { width: 100% !important; margin: 0 !important; border-radius: 0; }
+
+// Cards. Colour classes keep their old names (teal, coral, gold, navy) but map to the brand palette.
+.cards { display: flex; gap: 0.6em; align-items: stretch; }
+.card {
+  --accent: var(--green);
+  flex: 1;
+  background: var(--surface);
+  border-radius: 14px;
+  padding: 0.6em 0.7em;
+  border-top: 8px solid var(--accent);
+  font-size: max(0.72em, 20px);   // a floor, so .smaller does not shrink card text to the back-of-room limit
+  margin-bottom: 0.6em;
+}
+.card h3, .card .card-title { display: block; margin: 0 0 0.3em 0; font-weight: 700; font-size: 1.15em; color: var(--ink); }
+.card .icon { font-size: 1.8em; line-height: 1.2; }
+.card.teal  { --accent: var(--green); }
+.card.coral { --accent: var(--brown); }
+.card.gold  { --accent: var(--green); }
+.card.navy  { --accent: var(--blue); }
+
+// Statement: large call-out sentence
+.statement {
+  font-size: 1.3em;
+  font-weight: 700;
+  border-left: 8px solid var(--brown);
+  padding-left: 0.6em;
+  margin: 0.8em 0;
+}
+
+// Pills (tags)
+.pill {
+  --accent: var(--green);
+  display: inline-block;
+  background: var(--accent);
+  color: #fff;
+  border-radius: 999px;
+  padding: 0.05em 0.7em;
+  margin: 0.1em;
+  font-size: 0.7em;
+  font-weight: 600;
+}
+.pill.coral { --accent: var(--brown); }
+.pill.navy  { --accent: var(--blue); }
+.pill.gold  { --accent: var(--green); }
+
+// Workflow strip of chevron steps
+.flow { display: flex; flex-wrap: nowrap; gap: 0.25em; margin: 0.4em 0 1em 0; }
+.flow .step {
+  --accent: var(--green);
+  flex: 1;
+  padding: 0.5em 0.9em 0.5em 1.3em;
+  color: #fff;
+  font-weight: 700;
+  font-size: 0.6em;
+  text-align: center;
+  background: var(--accent);
+  clip-path: polygon(0 0, calc(100% - 0.8em) 0, 100% 50%, calc(100% - 0.8em) 100%, 0 100%, 0.8em 50%);
+}
+.flow .step:first-child { clip-path: polygon(0 0, calc(100% - 0.8em) 0, 100% 50%, calc(100% - 0.8em) 100%, 0 100%); }
+.flow .step.navy  { --accent: var(--blue); }
+.flow .step.coral { --accent: var(--brown); }
+.flow .step.gold  { --accent: var(--green); }
+
+// Title hero and section dividers (used on dark or coloured backgrounds)
+.reveal .slides section.title-hero h1, .reveal .slides section.title-hero h2 { color: #fff; }
+.reveal .slides section.title-hero h2::after { display: none; }
+.title-hero .kicker { font-weight: 600; letter-spacing: 0.15em; text-transform: uppercase; font-size: 0.6em; color: #fff; }
+.title-hero .big { font-size: 1.9em; font-weight: 800; line-height: 1.1; color: #fff; margin: 0.3em 0; }
+.title-hero .meta { color: rgba(255, 255, 255, .85); font-size: 0.75em; }
+.title-hero .meta strong { color: #fff; }
+.reveal .slides section.section-divider h1 { color: #fff; font-size: 2.4em; font-weight: 800; text-transform: none; }
+.reveal .slides section.section-divider h1::after {
+  content: ""; display: block; width: 3.2em; height: 7px; margin: 0.4em auto 0; border-radius: 4px; background: rgba(255, 255, 255, .8);
+}
+.reveal .slides section.section-divider p, .reveal .slides section.section-divider figcaption { color: rgba(255, 255, 255, .92); }
+.reveal .slides section.section-divider img { max-width: 100%; height: auto; }
+.reveal .slides section.day-divider h2 { color: #fff; font-size: 2.2em; }
+.reveal .slides section.day-divider h2::after { display: none; }
+.day-divider .day-num { font-size: 5em; font-weight: 800; line-height: 1; color: rgba(255, 255, 255, 0.25); }
+.day-divider .day-title { display: block; font-size: 2.2em; font-weight: 800; color: #fff; margin: 0.1em 0 0.3em 0; }
+.day-divider p { color: rgba(255, 255, 255, .92); }
+
+// Logo strip
+.logo-strip { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0.6em 1.1em; margin-top: 0.8em; }
+.logo-strip > p { display: contents; }
+.logo-strip img { max-height: 44px; width: auto; margin: 0 !important; background: none !important; }
+.logo-strip.on-dark { background: rgba(255, 255, 255, 0.95); border-radius: 14px; padding: 0.4em 0.8em; }
+
+// ---- Theme toggle button -------------------------------------------------------------------------------------
+#theme-toggle {
+  position: fixed; top: 12px; left: 12px; z-index: 30; width: 34px; height: 34px; border-radius: 50%;
+  display: grid; place-items: center; cursor: pointer; padding: 0;
+  color: var(--muted); background: var(--surface); border: 1px solid var(--line); opacity: .55;
+  transition: opacity .15s, color .15s;
+}
+#theme-toggle:hover { opacity: 1; color: var(--blue-ink); }
+#theme-toggle svg { width: 18px; height: 18px; fill: currentColor; }
+#theme-toggle .moon { display: none; }
+:root[data-theme="dark"] #theme-toggle .sun { display: none; }
+:root[data-theme="dark"] #theme-toggle .moon { display: block; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) #theme-toggle .sun { display: none; }
+  :root:not([data-theme="light"]) #theme-toggle .moon { display: block; }
+}
+@media print { #theme-toggle { display: none; } }

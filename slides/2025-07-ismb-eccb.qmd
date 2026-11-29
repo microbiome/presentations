@@ -1,0 +1,1103 @@
+---
+date: "2025-07"
+date-format: "MMMM YYYY"
+title: Orchestrating Microbiome Analysis with Bioconductor
+author: Tuomas Borman
+title-slide-attributes:
+  data-background-image: figures/ismb_eccb2025.png
+  data-background-size: 15%
+  data-background-position: 2% 2%
+  data-notes: "**What to say.** Greet the audience and introduce yourself in a sentence; say that the talk shows how the Bioconductor ecosystem standardizes microbiome data analysis, ending with a short live-style demo of real code. **Idea of the slide.** Title slide of the talk \"Orchestrating Microbiome Analysis with Bioconductor\" given by Tuomas Borman at ISMB/ECCB 2025 (Liverpool, July 2025); the small round badge at the top left is the conference logo. **Teaching cues.** Before the talk, check that the projector shows the intended light or dark mode (press d to toggle) and that the presenter view opens (s key). Use the first seconds to introduce yourself. Next: a deliberately blank slide that opens the talk."
+---
+
+```{r}
+#| label: slide
+#| include: false
+source("../R/live.R")
+```
+
+##
+
+::: {.notes}
+
+**What to say.** Pause for a few seconds, greet the audience and say who you are and where you work (the University of Turku microbiome data science group, see the acknowledgements at the end). Do not rush to the next slide; the silence lets the room settle.
+
+~30 s.
+
+**Idea of the slide.** An intentionally empty slide after the title slide, so that the talk starts from a clean screen and the title does not stay up while you speak. Nothing is shown except the footer and logo.
+
+**Teaching cues.** About 30 seconds. Next: the opening image.
+
+:::
+
+##
+
+![](https://d3j2s6hdd6a7rg.cloudfront.net/v2/uploads/media/default/0001/31/thumb_30979_default_news_size_5.jpeg){fig-alt="Sami Hyypiä" width="100%" fig-align="center"}
+
+**Sami Hyypiä** (Source: liverpoolfc.com)
+
+::: {.notes}
+
+**What to say.** The slides do not state the point, so decide with the author how to use it. A likely reading: Hyypiä is a Finnish footballer who captained Liverpool, and the conference was held in Liverpool while the speaker comes from Finland, so the image is a light local joke that connects speaker and venue. Say it in one sentence and move on, or skip it quickly if you prefer.
+
+~30 s.
+
+**Idea of the slide.** A full-width photograph of Sami Hyypiä in a red Liverpool shirt with the captain's armband, with the caption "Sami Hyypiä (Source: liverpoolfc.com)". It is an icebreaker, not part of the scientific content.
+
+**Teaching cues.** About 30 seconds, no questions. Next: what microbiome data science is.
+
+:::
+
+## Microbiome data science
+
+::: columns
+::: {.column width="50%"}
+
+- Interactions between microbes and host
+- Sequencing data
+    <small>- Other omics regularly incorporated</small>
+
+:::
+
+::: {.column width="50%"}
+
+<figure style="font-size: 0.5em;">
+  <img src="figures/data-and-methods-ml4microbiome.png" alt="Moreno-Indias et al. (2021) Statistical and Machine Learning Techniques in Human Microbiome Studies: Contemporary Challenges and Solutions. Frontiers in Microbiology.">
+  <figcaption>[@MorenoIndias2021]</figcaption>
+</figure>
+
+:::
+
+:::
+
+::: {.notes}
+
+**What to say.** **Microbiome data science is about microbes and their host, and the typical starting point is sequencing data** (for example 16S amplicons or shotgun metagenomes), increasingly combined with metabolomics, transcriptomics and others. Do not explain the figure in detail; it only gives a feeling for how wide the field is.
+
+~1 min.
+
+**Idea of the slide.** Sets the scene in two bullets: microbiome data science studies the interactions between microbes and their host, and its data are mostly sequencing data, with other omics layers (small sub-bullet) regularly incorporated. On the right is the overview figure of Moreno-Indias et al. (2021): a human body between the words "Data" and "Methods", showing that the field combines many data types with many statistical and machine-learning methods.
+
+**Teaching cues.** About 1 minute. Next: what is missing in the field.
+
+:::
+
+## Challenges
+
+::: columns
+::: {.column width="50%"}
+
+Lack of...
+
+- Standardization
+- Scalability, support for multi-table data
+- Interoperability with other fields
+
+:::
+
+::: {.column width="50%"}
+
+<figure style="font-size: 0.5em;">
+  <img src="figures/data-and-methods-ml4microbiome.png" alt="Moreno-Indias et al. (2021) Statistical and Machine Learning Techniques in Human Microbiome Studies: Contemporary Challenges and Solutions. Frontiers in Microbiology.">
+  <figcaption>[@MorenoIndias2021]</figcaption>
+</figure>
+
+:::
+
+:::
+
+::: {.notes}
+
+**What to say.** **Standardization:** every group stores data in its own way, so methods do not combine. **Scalability and multi-table data:** datasets grow, and most studies now have several linked tables (for example microbiome plus metabolome), which simple data frames handle badly. **Interoperability:** tools of other fields, such as genomics or single-cell analysis, cannot be reused easily. Tell the audience that the rest of the talk shows how Bioconductor addresses these three points.
+
+~1 min.
+
+**Idea of the slide.** Names three gaps in the field under the heading "Lack of...": standardization, scalability and support for multi-table data, and interoperability with other fields. The overview figure on the right is the same as on the previous slide, for reference.
+
+**Teaching cues.** About 1 minute. Likely question later: "how does it compare to other tools?" The answer is these three points. Next: introduce Bioconductor.
+
+:::
+
+## Bioconductor
+
+_Community-driven bioinformatics project_
+
+1. Training & community support
+2. Conferences & workshops
+3. Open source software
+
+<br>
+
+![](figures/bioconductor_logo_rgb.jpg){style="float:right" fig-alt="Bioconductor logo."}
+
+::: {.notes}
+
+**What to say.** **Bioconductor is more than software**: it is an organized community that trains users, holds conferences and workshops, and maintains open-source packages together. Mention that its main language is R and that it was started in 2001 for genomics.
+
+~1 min.
+
+**Idea of the slide.** Introduces Bioconductor as a community-driven bioinformatics project (italic subtitle) with three pillars listed as a numbered list: training and community support; conferences and workshops; open source software. The Bioconductor logo is at the bottom right.
+
+**Teaching cues.** About 1 minute. Next: the software side.
+
+:::
+
+## Software
+
+- ~2,300 R packages
+- Review, testing, documentation
+
+```{r}
+#| label: bioc_packages
+#| eval: true
+#| fig-alt: "Stacked area chart of the number of Bioconductor packages per field from 2009 to today, growing steadily to over two thousand."
+
+# Get packages and info based on their BiocViews
+pkgs <- live_bioc_pkg_list()
+#
+pkgs[["SE"]] <- sapply(pkgs$Depends, function(x) any(grepl("summarizedexperiment", x, ignore.case = TRUE)) )
+fields <- sapply(pkgs$biocViews, function(x){
+    field <- "Other"
+    if( any(grepl("genomic|genetic|gene|genom|DNA", x, ignore.case = TRUE)) ){
+        field <- "Genomics"
+    }
+    if( any(grepl("proteomics|protein", x, ignore.case = TRUE)) ){
+        field <- "Proteomics"
+    }
+    if( any(grepl("metabolomics|metabolome|metabolite|Lipidom|massspectro", x, ignore.case = TRUE)) ){
+        field <- "Metabolomics"
+    }
+    if( any(grepl("transcripto|RNA-seq|RNA", x, ignore.case = TRUE)) ){
+        field <- "Transcriptomics"
+    }
+    if( any(grepl("immuno", x, ignore.case = TRUE)) ){
+        field <- "Immunology"
+    }
+    if( any(grepl("cytom", x, ignore.case = TRUE)) ){
+        field <- "Cytometrics"
+    }
+    if( any(grepl("microarray|chip", x, ignore.case = TRUE)) ){
+        field <- "Microarray"
+    }
+    if( any(grepl("single-cell|singlecell", x, ignore.case = TRUE)) ){
+        field <- "Single-cell"
+    }
+    if( any(grepl("metagenom|microbiome|16S|microbiota|amplicon|shotgun|microb|metatranscript|metametabolo|metaproteo", x, ignore.case = TRUE)) ){
+        field <- "Microbiome"
+    }
+    return(field)
+})
+pkgs[["Field"]] <- fields
+pkgs[pkgs[["Package"]] %in% c("mia", "miaViz", "miaSim", "iSEEtree", "HoloFoodR", "MGnifyR"), "Field"] <- "Microbiome"
+# Get download stats 
+df <- live_bioc_download_stats()
+# Subset to include only packages which BiocView we have
+df <- df[df$Package %in% pkgs$Package, ]
+# submitted <- BiocPkgTools::firstInBioc(df)
+# df <- df[df$Package %in% pkgs$Package, ] # Take into account only current packages
+pkgs <- pkgs[, c("Package", "SE", "Field")]
+# Get table that shows which package is available in each date
+dates <- df$Date |> unique()
+dates <- dates[ dates < lubridate::floor_date(Sys.time(), "month") ]
+available <- lapply(dates, function(date){
+    temp <- df[df[["Date"]] == date, ]
+    temp <- temp[match(unique(df$Package), temp$Package), ]
+    temp <- temp[["Nb_of_distinct_IPs"]] > 0 | temp[["Nb_of_downloads"]] > 0
+    temp[is.na(temp)] <- FALSE
+    temp <- as.numeric(temp)
+    return(temp)
+})
+available <- do.call(cbind, available) |> as.data.frame()
+rownames(available) <- unique(df$Package)
+colnames(available) <- dates
+#
+ind <- pkgs[match(unique(df$Package), pkgs$Package), "Field"][[1]]
+pkgs_date <- rowsum(available, group = ind)
+# Put into long format
+library(tidyverse)
+pkgs_date <- pkgs_date %>%
+    rownames_to_column("Field") %>%
+    pivot_longer(
+        cols = colnames(pkgs_date)[ !colnames(pkgs_date) %in% c("Field")], 
+        names_to = "Date",
+        values_to = "N"
+    )
+pkgs_date[["Date"]] <- as.Date(pkgs_date[["Date"]])
+
+# Create a plot that shows number of package through date
+p <- ggplot(pkgs_date, aes(x = Date, y = N, fill = Field)) +
+    geom_area() +
+    theme_classic(base_size = 18) +
+    scale_fill_brewer(palette = "Paired") +
+    labs(x = "Year", y = "Number of packages") +
+    scale_y_continuous(expand = c(0, 0), limits = c(0, NA)) +
+    scale_x_date(
+        expand = c(0, 0),
+        limits = c(min(pkgs_date[["Date"]]), max(pkgs_date[["Date"]]))
+    )
+p
+```
+
+::: {.notes}
+
+**What to say.** **Point to the steady growth** of the collection, and that the microbiome field is a small but present part of it. Stress the quality side: each package is reviewed on submission, tested automatically and must be documented.
+
+~1.5 min.
+
+**Idea of the slide.** Shows the size of the software collection: about 2,300 R packages, each with review, testing and documentation. The plot is a stacked area chart generated live from Bioconductor data (a cached copy is used if the web is not available, so the exact values depend on the render date). The x axis is time (years from about 2009 on), the y axis the number of packages, and each coloured band is a field (for example Genomics, Proteomics, Metabolomics, Transcriptomics, Single-cell and Microbiome); the total height at the right edge is the total number of packages, about 2,000 or more.
+
+**Teaching cues.** About 1.5 minutes. Next: the idea of data containers.
+
+:::
+
+## Data containers
+
+- The core of software
+- Structured, standardized way to manage complex data
+- Enables modular, efficient workflows
+
+```{r}
+#| label: data_container
+#| fig-width: 4
+#| fig-height: 2.6
+#| fig-alt: "Three nested ellipses labelled, from outside to inside, Community, Methods and Data container."
+
+# Load libraries
+library(ggplot2)
+library(ggforce)
+
+# Adjusting the text positions for better alignment
+ellipse_data <- data.frame(
+    x = c(0, 0, 0),         # Centers of ellipses
+    y = c(2, 1, 0),         # Centers of ellipses
+    a = c(4, 3, 2),         # Widths of ellipses
+    b = c(3, 2, 1),         # Heights of ellipses
+    label = c("COMMUNITY", "METHODS", "DATA CONTAINER"),  # Labels for each ellipse
+    label_y = c(4, 1.75, 0) # Adjusted vertical positions for labels
+)
+
+# Plot with adjusted labels
+ggplot() +
+    geom_ellipse(data = ellipse_data, 
+                 aes(x0 = x, y0 = y, a = a, b = b, angle = 0),
+                 color = "darkgreen", fill = "grey90", alpha = 0.7) +
+    geom_text(data = ellipse_data, 
+              aes(x = x, y = label_y, label = label), 
+              size = 5, fontface = "bold") +
+    coord_fixed() +
+    theme_void()
+```
+
+::: {.notes}
+
+**What to say.** **The data container is at the centre**: methods are written on top of it, and the community builds and shares those methods. If everybody uses the same container, methods can be combined like building blocks. The container links tables and data types (abundance table, sample metadata, taxonomy, phylogeny) so they cannot go out of sync.
+
+~1 min.
+
+**Idea of the slide.** Introduces the data container concept with three bullets: it is the core of the software, a structured and standardized way to manage complex data, and enables modular and efficient workflows. The figure shows three nested ellipses labelled from outside to inside COMMUNITY, METHODS and DATA CONTAINER.
+
+**Teaching cues.** About 1 minute. Next: an analogy.
+
+:::
+
+##
+
+```{r}
+#| label: pages_and_book
+#| fig-alt: "A heap of loose paper sheets, an arrow, and a book labelled Data container."
+
+library(magick)
+
+img1 <- image_read("figures/pile_of_papers.webp")
+img2 <- image_read("figures/book.png")
+arrow <- image_blank(width = 500, height = 1000, color = "none") %>%
+  image_annotate("→", size = 200, gravity = "center", color = "black")
+
+# Combine images with the arrow
+final_image <- image_append(c(img1, arrow, img2), stack = FALSE)
+
+# Display the final image
+final_image
+```
+
+::: {.notes}
+
+**What to say.** **Which would you rather read: 100 loose pages from a pile, or the same pages in a book?** The content is the same; the structure makes it usable. Let the audience smile and move on.
+
+~30 s.
+
+**Idea of the slide.** A picture analogy: a huge heap of loose paper sheets, an arrow, and a closed book labelled "Data container".
+
+**Teaching cues.** About 30 seconds. Next: the same idea for data.
+
+:::
+
+##
+
+```{r}
+#| label: data_and_data_container
+#| fig-alt: "A heap of unorganised tables, an arrow, and the TreeSummarizedExperiment diagram that links the tables in one container."
+
+library(magick)
+
+img1 <- image_read("figures/unorganized_data.webp")
+img2 <- image_read("figures/TreeSE.png")
+img2 <- image_scale(img2, "125%")
+arrow <- image_blank(width = 500, height = 1000, color = "none") %>%
+  image_annotate("→", size = 200, gravity = "center", color = "black")
+
+# Combine images with the arrow
+final_image <- image_append(c(img1, arrow, img2), stack = FALSE)
+
+# Display the final image
+final_image
+```
+
+::: {.notes}
+
+**What to say.** Instead of separate unordered tables, use **one container that keeps the tables linked**: samples and features stay aligned when you subset or filter. That container is TreeSummarizedExperiment, explained on the next slide.
+
+~30 s.
+
+**Idea of the slide.** The analogy applied to data: on the left a heap of unordered tables (abundance counts, taxonomy and so on), an arrow, and on the right the diagram of the TreeSummarizedExperiment class that arranges the tables in one linked object.
+
+**Teaching cues.** About 30 seconds. Next: its details.
+
+:::
+
+## `r BiocStyle::Biocpkg("TreeSummarizedExperiment")`
+<small>[@Huang2021]</small>
+
+![](figures/TreeSE.png){fig-alt="TreeSummarizedExperiment class" fig-align="center" width=10%}
+
+::: {.notes}
+
+**What to say.** **TreeSE is the data container of the microbiome ecosystem**; it extends the standard Bioconductor SummarizedExperiment container (used across omics fields) by adding trees such as the phylogeny or taxonomy and alternative experiments. Show the parts: assays, sample data, feature data, tree. Because all parts live in one object, filtering samples updates everything consistently.
+
+~1 min.
+
+**Idea of the slide.** Presents the TreeSummarizedExperiment class (TreeSE, Huang et al. 2021). The diagram (small, shown full-width in the centre) has: a block of assays (feature by sample tables such as counts), row data (feature information such as taxonomy) and column data (sample information), plus row and column trees (hierarchies over features and samples) with links between table rows or columns and tree nodes, and a place for metadata.
+
+**Teaching cues.** About 1 minute. The diagram is small; zoom in the browser if needed. Next: the mia package built on it.
+
+:::
+
+## Microbiome Analysis (mia)
+
+```{r}
+#| label: mia_stats
+#| eval: true
+
+perc <- live_bioc_pkg_rank("mia")
+perc <- paste0(perc, "%")
+```
+
+- Microbiome data science ecosystem
+- "Downstream", statistical analysis
+- `r BiocStyle::Biocpkg("mia")` package top `r if(exists("perc")) perc else "*ERROR*"` Bioconductor downloads
+
+<div style="text-align: right;">
+  <img src="figures/BioconductorSticker1.png" alt="Bioconductor sticker" width="200" style="margin-left: 10px;">
+  <img src="figures/old_mia_logo.png" alt="mia logo" width="200">
+</div>
+
+::: {.notes}
+
+**What to say.** **mia is the toolbox for the statistical analysis after pre-processing**, built on TreeSE. "Downstream" means everything that happens after the data have been turned into a table of abundances: describing, transforming, diversity, comparing groups, visualization.
+
+~1 min.
+
+**Idea of the slide.** Introduces mia (Microbiome Analysis). Bullets: a microbiome data science ecosystem; "downstream" statistical analysis; and the mia package is in the top few percent of Bioconductor downloads. The percentage (6.81% at the last render) is computed live when the slides are rendered, so it can differ on your screen. The picture shows the Bioconductor sticker and the mia hexagon logo.
+
+**Teaching cues.** About 1 minute. Next: the ecosystem around it.
+
+:::
+
+## Community-driven ecosystem of tools {.smaller}
+
+::: columns
+::: {.column width="70%"}
+
+- `r BiocStyle::Biocpkg("mia")` (Data analysis)
+- `r BiocStyle::Biocpkg("miaViz")` (Visualization)
+- `r BiocStyle::Biocpkg("miaSim")` (Simulation)
+- [miaTime](https://github.com/microbiome/miaTime) (Time series analysis)
+- `r BiocStyle::Biocpkg("miaDash")` (Graphical user interface)
+- `r BiocStyle::Biocpkg("iSEETree")` (Interactive visualization)
+- [Expanded by independent developers](https://microbiome.github.io/OMA/docs/devel/pages/miaverse.html#sec-packages)
+
+:::
+
+::: {.column width="30%"}
+
+![](figures/old_mia_logo.png){fig-alt="mia logo." width=20%}
+![](https://raw.githubusercontent.com/EBI-Metagenomics/MGnifyR/refs/heads/devel/man/figures/mgnifyr_logo.png){fig-alt="MGnifyR logo." width=20%}
+![](https://raw.githubusercontent.com/EBI-Metagenomics/HoloFoodR/refs/heads/devel/man/figures/holofoodr_logo.png){fig-alt="HoloFoodR logo." width=20%}
+![](https://raw.githubusercontent.com/Bioconductor/BiocStickers/refs/heads/devel/iSEE/iSEE.png){fig-alt="iSEE logo." width=20%}
+![](https://raw.githubusercontent.com/Bioconductor/BiocStickers/refs/heads/devel/MultiAssayExperiment/MultiAssayExperiment.png){fig-alt="MAE logo." width=20%}
+![](https://raw.githubusercontent.com/Bioconductor/BiocStickers/refs/heads/devel/SummarizedExperiment/SummarizedExperiment.png){fig-alt="SE logo." width=20%}
+![](https://raw.githubusercontent.com/Bioconductor/BiocStickers/refs/heads/devel/SingleCellExperiment/SingleCellExperiment.png){fig-alt="SCE logo." width=20%}
+![](https://raw.githubusercontent.com/Bioconductor/BiocStickers/refs/heads/devel/scater/scater.png){fig-alt="scater logo." width=20%}
+![](https://pbs.twimg.com/media/FDNU5KgWYAcnU8w.jpg){fig-alt="benchdamic logo." width=20%}
+![](https://netcomi.de/logo.png){fig-alt="netcomi logo." width=20%}
+![](https://raw.githubusercontent.com/statdivlab/radEmu/refs/heads/main/man/figures/logo.png){fig-alt="radEmu logo." width=20%}
+![](https://mikelove.github.io/assets/DESeq2.png){fig-alt="DESeq2 logo." width=20%}
+![](https://avatars.githubusercontent.com/u/18152373?s=280&v=4){fig-alt="Biobakery logo." width=20%}
+![](https://raw.githubusercontent.com/thomazbastiaanssen/anansi/refs/heads/devel/man/figures/anansi_hex.png){fig-alt="anansi logo." width=20%}
+:::
+
+:::
+
+::: {.notes}
+
+**What to say.** **One container, many tools**: the mia family covers analysis, visualization, simulation, time series and graphical interfaces, and independent developers add their packages on the same container. Do not name all logos.
+
+~1 min.
+
+**Idea of the slide.** Lists the community-driven ecosystem of tools: mia (data analysis), miaViz (visualization), miaSim (simulation), miaTime (time series analysis), miaDash (graphical user interface), iSEEtree (interactive visualization), and packages expanded by independent developers (link to the list in the OMA book). The grid of logos on the right shows a sample of the packages, for example mia, MGnifyR and HoloFoodR (data access), iSEE, MultiAssayExperiment, SummarizedExperiment, SingleCellExperiment, scater, benchdamic, NetCoMi, radEmu, DESeq2, biobakery and anansi.
+
+**Teaching cues.** About 1 minute. Next: the following slide repeats the list with one more message.
+
+:::
+
+## Community-driven ecosystem of tools {.smaller}
+
+::: columns
+::: {.column width="70%"}
+
+- `r BiocStyle::Biocpkg("mia")` (Data analysis)
+- `r BiocStyle::Biocpkg("miaViz")` (Visualization)
+- `r BiocStyle::Biocpkg("miaSim")` (Simulation)
+- [miaTime](https://github.com/microbiome/miaTime) (Time series analysis)
+- `r BiocStyle::Biocpkg("miaDash")` (Graphical user interface)
+- `r BiocStyle::Biocpkg("iSEETree")` (Interactive visualization)
+- [Expanded by independent developers](https://microbiome.github.io/OMA/docs/devel/pages/miaverse.html#sec-packages)
+
+**Interoperable with the broader Bioconductor ecosystem**
+
+:::
+
+::: {.column width="30%"}
+
+![](figures/old_mia_logo.png){fig-alt="mia logo." width=20%}
+![](https://raw.githubusercontent.com/EBI-Metagenomics/MGnifyR/refs/heads/devel/man/figures/mgnifyr_logo.png){fig-alt="MGnifyR logo." width=20%}
+![](https://raw.githubusercontent.com/EBI-Metagenomics/HoloFoodR/refs/heads/devel/man/figures/holofoodr_logo.png){fig-alt="HoloFoodR logo." width=20%}
+![](https://raw.githubusercontent.com/Bioconductor/BiocStickers/refs/heads/devel/iSEE/iSEE.png){fig-alt="iSEE logo." width=20%}
+![](https://raw.githubusercontent.com/Bioconductor/BiocStickers/refs/heads/devel/MultiAssayExperiment/MultiAssayExperiment.png){fig-alt="MAE logo." width=20%}
+![](https://raw.githubusercontent.com/Bioconductor/BiocStickers/refs/heads/devel/SummarizedExperiment/SummarizedExperiment.png){fig-alt="SE logo." width=20%}
+![](https://raw.githubusercontent.com/Bioconductor/BiocStickers/refs/heads/devel/SingleCellExperiment/SingleCellExperiment.png){fig-alt="SCE logo." width=20%}
+![](https://raw.githubusercontent.com/Bioconductor/BiocStickers/refs/heads/devel/scater/scater.png){fig-alt="scater logo." width=20%}
+![](https://pbs.twimg.com/media/FDNU5KgWYAcnU8w.jpg){fig-alt="benchdamic logo." width=20%}
+![](https://netcomi.de/logo.png){fig-alt="netcomi logo." width=20%}
+![](https://raw.githubusercontent.com/statdivlab/radEmu/refs/heads/main/man/figures/logo.png){fig-alt="radEmu logo." width=20%}
+![](https://mikelove.github.io/assets/DESeq2.png){fig-alt="DESeq2 logo." width=20%}
+![](https://avatars.githubusercontent.com/u/18152373?s=280&v=4){fig-alt="Biobakery logo." width=20%}
+![](https://raw.githubusercontent.com/thomazbastiaanssen/anansi/refs/heads/devel/man/figures/anansi_hex.png){fig-alt="anansi logo." width=20%}
+:::
+
+:::
+
+::: {.notes}
+
+**What to say.** **This is the key message of the slide**: because the container is a standard Bioconductor one, general tools written for other omics fields (for example the plotting functions of scater, used in the demo) work directly on microbiome data. This answers the interoperability gap named earlier.
+
+~30 s.
+
+**Idea of the slide.** The same list and logos as before, with one additional bold sentence: "Interoperable with the broader Bioconductor ecosystem".
+
+**Teaching cues.** About 30 seconds. Next: a short demonstration.
+
+:::
+
+## Demonstration
+
+::: {.notes}
+
+**What to say.** Tell the audience that the next slides build up an analysis step by step: each slide adds a piece of code to the previous one (auto-animate), and where output is shown it is real, produced from a public example dataset.
+
+Section divider, ~15 s.
+
+**Idea of the slide.** A title with no content; it starts the demo.
+
+**Teaching cues.** Keep a steady rhythm; each code slide takes 15 to 60 seconds. Next: loading mia.
+
+:::
+
+## {auto-animate="true"}
+
+```r
+library(mia)
+```
+
+::: {.notes}
+
+**What to say.** Load the package that contains the importers, transformations and analysis functions. Keep a steady rhythm.
+
+~15 s.
+
+**Idea of the slide.** A single line of code, `library(mia)`, which loads the mia package. Each following slide keeps the earlier code and adds a piece, so the code grows on screen.
+
+**Teaching cues.** About 15 seconds. Next: importing data.
+
+:::
+
+## {auto-animate="true"}
+
+```r
+library(mia)
+
+tse <- importMetaPhlAn(
+    file = "path_to_your_file.txt",
+    col.data = "metadata_file.csv",
+    tree.file = "phylogeny.nwk"
+)
+```
+
+::: {.notes}
+
+**What to say.** **mia has importers for standard formats**; here the tool is MetaPhlAn, a common profiler of shotgun metagenomes. The result, assigned to `tse`, is the TreeSE container that all following steps use. There are also importers for other formats (for example BIOM or QIIME 2) and converters to and from other classes.
+
+~1 min.
+
+**Idea of the slide.** Adds the data import step. `importMetaPhlAn()` reads a MetaPhlAn taxonomic profile (the table file), the sample metadata (`col.data`, a csv file) and a phylogenetic tree (`tree.file`, a Newick file) and builds a TreeSE from them. The file names are placeholders; on this slide nothing is run.
+
+**Teaching cues.** About 1 minute. Next: look at the object.
+
+:::
+
+## {auto-animate=true}
+
+```r
+library(mia)
+
+tse <- importMetaPhlAn(
+    file = "path_to_your_file.txt"
+    col.data = "metadata_file.csv",
+    tree.file = "phylogeny.nwk"
+)
+
+print(tse)
+```
+
+```{r}
+#| label: import
+#| attr-output: "style='font-size: 0.4em'"
+
+library(curatedMetagenomicData)
+res <- curatedMetagenomicData(
+    pattern = "2021-03-31.GuptaA_2019.relative_abundance",
+    dryrun = FALSE,
+    counts = TRUE,
+    rownames = "short"
+)
+tse <- res[[1L]]
+assayNames(tse) <- "counts"
+tse
+```
+
+::: {.notes}
+
+**What to say.** **print(tse) is the quick way to see what is in the object**: dimensions, assays, and the feature and sample information. Remind the audience that this is the starting point to compare with later.
+
+**Heads-up for the teacher:** the code on this slide is missing a comma after `file = "path_to_your_file.txt"`; it is a typo on the slide, do not run it as is.
+
+**Likely question:** "Can I use my own data?" Yes, with an importer matching your format. Next: agglomeration.
+
+~1.5 min.
+
+**Idea of the slide.** The code now ends with `print(tse)` and the slide shows the printed object below the code, in small type. The output comes from a public example dataset loaded with curatedMetagenomicData (the Gupta 2019 study comparing colorectal cancer, CRC, patients and healthy people), not from the placeholder files in the code above. Read the printout: class TreeSummarizedExperiment; dim 306 60, i.e. 306 features (taxa) and 60 samples; assays(1): counts; rownames are taxon names; rowData names (7) are the taxonomic ranks from superkingdom to species; colData names (27) are sample variables such as study name, subject id and disease; no reduced dimensions and no alternative experiments yet (altExpNames is empty); rowTree: one phylo tree with 10430 leaves.
+
+:::
+
+## {auto-animate=true}
+
+```r
+# Agglomerate data
+tse <- agglomerateByRanks(tse)
+```
+
+::: {.notes}
+
+**What to say.** **Agglomeration changes the resolution of the analysis** without creating separate files: the original species-level table stays and the genus, family, ... phylum tables are attached to it. This is a good example of why a container is useful.
+
+~1 min.
+
+**Idea of the slide.** One preprocessing step: `agglomerateByRanks(tse)` summarizes the features at each taxonomic rank (for example all species belonging to the same genus are summed into the genus) and stores each result as an alternative experiment inside the same object, so that you can analyse the data at any rank.
+
+**Teaching cues.** About 1 minute. Next: transformation.
+
+:::
+
+## {auto-animate=true}
+
+```r
+# Agglomerate data
+tse <- agglomerateByRanks(tse)
+
+# Apply transformation
+tse <- transformAssay(tse, method = "relabundance")
+```
+
+::: {.notes}
+
+**What to say.** **Raw counts depend on the sequencing depth of each sample, so we transform them before comparing samples**; relative abundance is the simplest transformation. Because the result is added as a new assay, nothing is overwritten and you can try other transformations later.
+
+~1 min.
+
+**Idea of the slide.** Adds a second step: `transformAssay(tse, method = "relabundance")` computes relative abundances (counts divided by the total of each sample) and stores them as a new assay called "relabundance". The original counts are kept in their own assay.
+
+**Teaching cues.** About 1 minute. Next: view the result.
+
+:::
+
+## {auto-animate=true}
+
+```r
+# Agglomerate data
+tse <- agglomerateByRanks(tse)
+
+# Apply transformation
+tse <- transformAssay(tse, method = "relabundance")
+
+print(tse)
+```
+
+```{r}
+#| label: preprocess
+#| attr-output: "style='font-size: 0.4em'"
+
+library(mia)
+
+tse <- agglomerateByRanks(tse)
+tse <- transformAssay(tse, method = "relabundance")
+tse
+```
+
+::: {.notes}
+
+**What to say.** **Two lines of code added two assays worth of information and seven alternative experiments, and all of it stays in one object.** Point to the changed lines in the printout.
+
+~1 min.
+
+**Idea of the slide.** The code now repeats both steps and ends with `print(tse)` again, with the new printout below. Compare it with the previous printout: the object still has 306 features and 60 samples, but now assays(2) are counts and relabundance, and altExpNames lists seven entries from superkingdom to species, the agglomerated tables. Everything else, including the tree, is unchanged.
+
+**Teaching cues.** About 1 minute; let the audience find the differences themselves. Next: visualization with miaViz.
+
+:::
+
+## {auto-animate=true}
+
+```r
+library(miaViz)
+```
+
+::: {.notes}
+
+**What to say.** From here on we draw plots.
+
+~15 s.
+
+**Idea of the slide.** `library(miaViz)` loads miaViz, the visualization package of the ecosystem.
+
+**Teaching cues.** About 15 seconds. Next: abundance plot.
+
+:::
+
+## {auto-animate=true}
+
+```r
+library(miaViz)
+
+plotAbundance(
+    tse,
+    rank = "phylum",
+    assay.type = "relabundance",
+    col.var = "disease"
+)
+```
+
+::: {.notes}
+
+**What to say.** **A composition plot shows, for each sample, which fraction of its microbes belongs to each group**. Say what each argument does. The plot is shown on the next slide.
+
+~1 min.
+
+**Idea of the slide.** The new code calls `plotAbundance()` with the TreeSE, `rank = "phylum"`, `assay.type = "relabundance"` and `col.var = "disease"`: draw a composition bar plot at phylum level from the relative abundance assay, and use the disease column of the sample data to split or annotate samples.
+
+**Teaching cues.** About 1 minute. Next: the plot.
+
+:::
+
+## {auto-animate=true}
+
+```r
+library(miaViz)
+
+plotAbundance(
+    tse,
+    rank = "phylum",
+    assay.type = "relabundance",
+    col.var = "disease"
+)
+```
+
+```{r}
+#| label: plot_abundance
+#| fig-alt: "Stacked bar plot of relative phylum abundances per sample, in two panels: CRC and healthy."
+#| fig-height: 4
+
+library(miaViz)
+
+plotAbundance(
+    tse,
+    rank = "phylum",
+    assay.type = "relabundance",
+    as.relative = TRUE,
+    col.var = "disease",
+    facet.cols = TRUE,
+    scales = "free_x"
+) +
+  guides(fill = guide_legend(title = "Phylum"))
+```
+
+::: {.notes}
+
+**What to say.** Explain how to read it: a bar is one sample and its coloured segments always sum to 1. Ask the audience which differences they see between the panels, but **avoid conclusions about the biology** from a plot like this; it is a descriptive overview.
+
+**Heads-up for the teacher:** the code shown above is simplified; the plot is made with a few additional options (relative scaling, faceting by disease, free x axis, a legend title "Phylum").
+
+~1.5 min.
+
+**Idea of the slide.** The rendered plot under the code. It is a stacked bar chart: each bar is one sample, the y axis is relative abundance from 0 to 1, the colours are phyla (legend on the right: Actinobacteria, Bacteroidota, Candidatus Melainabacteria, Euryarchaeota, Firmicutes, Fusobacteria, Lentisphaerae, Proteobacteria, Spirochaetes, Synergistetes, Verrucomicrobia), and the two panels are the disease groups, CRC on the left and healthy on the right.
+
+**Teaching cues.** About 1.5 minutes. Next: alpha diversity.
+
+:::
+
+## {auto-animate=true}
+
+```r
+# Calculate alpha diversity
+tse <- addAlpha(tse)
+```
+
+::: {.notes}
+
+**What to say.** **Alpha diversity is a summary number per sample**; because it is stored in the sample data it can be used directly for plotting and statistics.
+
+~30 s.
+
+**Idea of the slide.** `addAlpha(tse)` calculates alpha diversity indices (a measure of the diversity within each sample: how many taxa and how evenly they are distributed) and stores them as columns in the sample data of the TreeSE. Faith's phylogenetic diversity, which also uses the tree, is one of the stored indices.
+
+**Teaching cues.** About 30 seconds. Next: plot them.
+
+:::
+
+## {auto-animate=true}
+
+```r
+# Calculate alpha diversity
+tse <- addAlpha(tse)
+
+# Visualize results
+library(scater)
+plotColData(tse, x = "disease", y = "faith_diversity")
+```
+
+::: {.notes}
+
+**What to say.** **This is the interoperability message in action**: plotColData comes from scater, a general Bioconductor package for single-cell data, and it works directly on the TreeSE without any conversion.
+
+~1 min.
+
+**Idea of the slide.** Adds the plot: `library(scater)` and `plotColData(tse, x = "disease", y = "faith_diversity")` draw one column of the sample data (Faith's diversity) as a function of another (the disease group).
+
+**Teaching cues.** About 1 minute. Next: the result.
+
+:::
+
+## {auto-animate=true}
+
+```r
+# Calculate alpha diversity
+tse <- addAlpha(tse)
+
+# Visualize results
+library(scater)
+plotColData(tse, x = "disease", y = "faith_diversity")
+```
+
+```{r}
+#| label: plot_alpha
+#| fig-alt: "Violin plot of Faith's diversity for the CRC and healthy groups."
+#| fig-height: 4.5
+
+tse <- addAlpha(tse, assay.type = "relabundance")
+
+library(scater)
+plotColData(tse, x = "disease", y = "faith_diversity") +
+    theme(
+        axis.title = element_text(size = 16),
+        axis.text = element_text(size = 14),
+        legend.text = element_text(size = 14),
+        legend.title = element_text(size = 16),
+        plot.title = element_text(size = 18)
+  ) +
+  labs(x = "Disease", y = "Faith's diversity")
+```
+
+::: {.notes}
+
+**What to say.** Explain how to read a violin plot (the width at a height shows how many samples have that value). **Interpret descriptively only**; do not claim a significant difference since no test was run on the slide.
+
+**Heads-up for the teacher:** the plot is produced with the relative abundance assay and larger font sizes than the code shown.
+
+~1 min.
+
+**Idea of the slide.** The resulting violin plot below the code: the x axis is the disease group (CRC and healthy), the y axis is Faith's diversity (values from about 4 to 16), each violin shows the distribution of the samples of the group and the dots are the individual samples. Descriptively, the CRC group has higher and more spread values than the healthy group, whose distribution lies lower and is narrower.
+
+**Teaching cues.** About 1 minute. Next: beta diversity.
+
+:::
+
+## {auto-animate=true}
+
+```r
+# Calculate MDS
+tse <- addMDS(tse, method = "unifrac")
+```
+
+::: {.notes}
+
+**What to say.** **Beta diversity compares samples with each other**, and the ordination puts similar samples close together on a map. The result is stored in the TreeSE, not printed.
+
+~30 s.
+
+**Idea of the slide.** `addMDS(tse, method = "unifrac")` computes a multidimensional scaling (MDS, an ordination or low-dimensional map) of the samples based on the UniFrac distance, a measure of how different two samples are that takes the phylogenetic tree into account, and stores the coordinates in the object.
+
+**Teaching cues.** About 30 seconds. Next: plot it.
+
+:::
+
+## {auto-animate=true}
+
+```r
+# Calculate MDS
+tse <- addMDS(tse, method = "unifrac")
+
+# Visualize results
+plotReducedDim(tse, dimred = "MDS", colour_by = "disease")
+```
+
+::: {.notes}
+
+**What to say.** Again a general Bioconductor tool (scater) works directly on the TreeSE: **no data conversion between the analysis and the plot**.
+
+~1 min.
+
+**Idea of the slide.** Adds `plotReducedDim(tse, dimred = "MDS", colour_by = "disease")`, which draws the stored MDS coordinates as a scatter plot and colours each sample point by its disease group.
+
+**Teaching cues.** About 1 minute. Next: the result.
+
+:::
+
+## {auto-animate=true}
+
+```r
+# Calculate MDS
+tse <- addMDS(tse, method = "unifrac")
+
+# Visualize results
+plotReducedDim(tse, dimred = "MDS", colour_by = "disease")
+```
+
+```{r}
+#| label: plot_mds
+#| fig-alt: "Scatter plot of the first two MDS axes based on UniFrac distance, samples coloured by disease (CRC or healthy)."
+#| fig-height: 5
+
+tse <- addMDS(tse, assay.type = "relabundance", method = "unifrac")
+plotReducedDim(tse, dimred = "MDS", colour_by = "disease", point_size = 3) +
+    theme(
+        axis.title = element_text(size = 16),
+        axis.text = element_text(size = 14),
+        legend.text = element_text(size = 14),
+        legend.title = element_text(size = 16),
+        plot.title = element_text(size = 18)
+  )
+```
+
+::: {.notes}
+
+**What to say.** Explain how to read the plot: closer points are more similar communities, and the axes have no units. **Wrap up the demo**: import, preprocess, visualize, diversity and ordination, all in a few lines and in one object. Avoid claiming a significant group difference; a test (such as PERMANOVA) would be needed.
+
+~1.5 min.
+
+**Idea of the slide.** The ordination plot below the code: each point is a sample, the axes are the first two MDS axes (MDS 1 from about -0.2 to 0.4 and MDS 2 from about -0.2 to 0.2), and the colour is the disease group (the legend shows CRC and healthy). The distance between two points reflects UniFrac dissimilarity. Descriptively, the healthy samples gather mainly in the upper left, while the CRC samples are more spread out over the plot.
+
+**Teaching cues.** About 1.5 minutes. Next: where to learn more.
+
+:::
+
+## Online book
+
+- Resources and tutorials for microbiome analysis
+- Community-built best practices
+- **Open to contributions!**
+
+<p style="text-align: right;">
+  [![](figures/OMA_ss.png){width=500px fig-alt="Screenshot of the Orchestrating Microbiome Analysis online book home page."}](https://microbiome.github.io/OMA/docs/devel/){preview-link="true"}
+</p>
+
+::: {.notes}
+
+**What to say.** **Everything in the demo, and much more, is explained step by step in the book**, which is free and maintained by the community; anybody can contribute through its repository. Click the screenshot if you want to show the table of contents.
+
+~1 min.
+
+**Idea of the slide.** Points to the Orchestrating Microbiome Analysis (OMA) online book. The bullets say it holds resources and tutorials for microbiome analysis, community-built best practices, and is open to contributions (bold). The screenshot of the book's home page is clickable and opens the book in a preview window.
+
+**Teaching cues.** About 1 minute. Next: acknowledgements.
+
+:::
+
+## Acknowledgements {.smaller}
+
+::: columns
+::: {.column width="50%" style="font-size: 0.8em; line-height: 1.1;"}
+
+Leo Lahti,
+Felix M. Ernst,
+Giulio Benedetti,
+Sudarshan Shetty,
+Muluh Geraldson,
+Akewak Jeba,
+Thomaz Bastiaanssen,
+Aura Raulo,
+Levi Waldron,
+Henrik Eckermann,
+Chouaib Benchraka,
+Yağmur Şimşek,
+Basil Courbayre,
+Matti Ruuskanen,
+Stefanie Peschel,
+Christian L. Müller,
+Aki Havulinna,
+Shigdel Rajesh,
+Artur Sannikov,
+Himmi Lindgren,
+Lu Yang,
+Katariina Pärnänen,
+Noah de Gunst,
+Axel Dagnaud,
+Ely Seraidarian,
+Théotime Pralas,
+Jiya Chaudhary,
+Elina Chiesa,
+Pande Erawijantari,
+Shadman Ishraq,
+Sam Hillman,
+Matteo Calgaro,
+Basil Courbayre Dussau,
+Yang Cao,
+Eineje Ameh,
+Domenick J. Braccia,
+Renuka Potbhare,
+Hervé Pagès,
+Moritz E. Beber,
+Vivian Ikeh,
+Yu Gao,
+Daniel Garza,
+Karoline Faust,
+Jacques Serizay,
+Himel Mallick,
+Yihan Liu,
+Danielle Callan,
+Ben Allen,
+Teo Dallier,
+Elliot Gaudron-Parry,
+Inès Benseddik,
+Jesse Pasanen,
+Benjamin Valderrama
+:::
+
+::: {.column width="50%"}
+
+![](https://apps.utu.fi/media/logo/UTU_logo_EN_RGB.png){fig-alt="University of Turku logo" width="150" fig-align="center"}
+
+
+![](figures/embl-ebi-logo.svg){fig-alt="EMBL-EBI logo" width="150" fig-align="center"}
+
+
+![](https://media.aka.fi/api/v3/public/file/497671429c8b0783/thumbnail.jpg?version=e5566c3f8491a9bcc65c74594efa47c0){fig-alt="Research Council of Finland logo" width="150" fig-align="center"}
+
+
+![](https://biocityturku.fi/wp-content/uploads/2023/06/CompLifeSci-color-balck-01-2-720x217.png){fig-alt="CompLifeSci logo" width="150" fig-align="center"}
+
+
+![](https://www.yliopistosaatio.fi/wp-content/uploads/2024/02/logo-vaaka-turun-yliopistosatio.webp){fig-alt="Turun yliopistosäätiö logo" width="150" fig-align="center"}
+:::
+
+:::
+
+::: {.notes}
+
+**What to say.** **Do not read the names aloud**; mention the lead group (Leo Lahti and colleagues) and the funders by logo, and say that the ecosystem is a collective effort.
+
+~30 s.
+
+**Idea of the slide.** Thanks to the contributors and funders: a long list of names on the left (the developers and collaborators of the ecosystem), and logos on the right: University of Turku, EMBL-EBI, Research Council of Finland, CompLifeSci and Turun yliopistosaatio.
+
+**Teaching cues.** About 30 seconds. Next: the closing slide.
+
+:::
+
+## Thank you for your time! {.smaller}
+
+:::{.columns}
+
+::: {.column width="30%"}
+![](figures/old_mia_logo.png){fig-alt="mia logo."}
+:::
+
+::: {.column width="70%"}
+
+```{r}
+#| label: qrcode
+#| fig-alt: "QR code linking to the Orchestrating Microbiome Analysis online book."
+#| fig-align: center
+#| echo: false
+
+library(qrcode)
+qr_code("https://microbiome.github.io/OMA/docs/devel/") |> plot()
+```
+
+<center><em>Orchestrating Microbiome Analysis</em> online book</center>
+
+:::
+
+:::
+
+::: {.notes}
+
+**What to say.** Invite the audience to scan the code to get the book and to contribute. **Summarize the take-home message**: one standard container, an ecosystem of tools on top, and interoperability with all of Bioconductor. Then open the floor for questions (about 2 minutes).
+
+**Likely questions.** How to get started: the OMA book. How to contribute: open to contributions in the book and the packages. How it compares to other tools: answer from the Challenges slide, namely standardization, multi-table support and interoperability.
+
+~1 min.
+
+**Idea of the slide.** Closing slide. On the left the mia logo; on the right a QR code that links to the OMA online book, with the caption "Orchestrating Microbiome Analysis online book".
+
+**Teaching cues.** About 1 minute plus questions. Keep the QR code on screen during Q&A.
+
+:::
+
+## References
+
+::: {.notes}
+
+**What to say.** Leave it up if someone asks about sources. Teaching cue: last slide, no further transition.
+
+**Idea of the slide.** The reference list for the citations in the slides (Huang et al. 2021 and Moreno-Indias et al. 2021), generated automatically. No need to present it.
+
+:::

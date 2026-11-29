@@ -1,0 +1,58 @@
+# Home page configuration. Every folder in slides/ is listed automatically; list it here only to place it in a
+# section, give it a description, or order it. Unlisted slides end up under "More". Titles and subtitles come
+# from each deck's front matter; a description given here overrides the subtitle.
+title: Microbiome data science slides
+intro: Slides on microbiome analysis and multi-omics with R/Bioconductor, for courses, talks and packages.
+logo: assets/mia_logo.png
+
+links:   # footer; "Project website" and "GitHub" are shown as icons
+  Project website: https://microbiome.github.io/
+  GitHub: https://github.com/microbiome/presentations
+
+sections:
+  Course lectures:
+    slides:
+      - agglomeration
+      - alpha-diversity
+      - anansi
+      - beta-diversity
+      - bioconductor
+      - data-containers
+      - daa
+      - functional-analysis
+      - import
+      - integratedlearner
+      - intro
+      - joint-rpca
+      - machine-learning
+      - workflow
+      - multi-omics
+      - multi-table
+      - outro
+      - rarefaction
+      - reproducible-reporting
+      - transformation
+  Courses and workshops:
+    slides:
+      - 2026-10-leiden
+      - 2026-09-oulu
+      - 2026-09-03-eccb-hologenome
+      - 2025-07-brain-bacteria-behavior
+  Talks:
+    slides:
+      - 2026-06-eurobioc
+      - 2026-05-bioc-africa
+      - 2025-07-ismb-eccb
+      - 2025-06-gbcc
+      - 2024-12-oh-boost-webinar
+      - 2023-08-bioc
+  Packages:
+    slides:
+      - mgnifyr
+      - miadash
+      - miasim
+  Example data:
+    slides:
+      - gupta2019
+      - hintikkaxo
+      - tengeler2020

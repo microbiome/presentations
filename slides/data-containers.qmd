@@ -1,0 +1,533 @@
+---
+title: Data containers
+title-slide-attributes:
+  data-notes: "**What to say:** students should leave understanding that a container keeps all tables of a data set aligned, and know the main parts (slots) of a TreeSE. Title slide, ~1 min. **Idea of the session:** before any analysis we must decide how to store the data. This session explains why a data container is needed, what a good container for microbiome data should offer (five requirements), and introduces the Bioconductor containers SummarizedExperiment, TreeSummarizedExperiment (TreeSE) and MultiAssayExperiment, followed by a short live demo of a TreeSE. **Timing:** total about 20 min for this part including the demo (about 5 min), then the exercises. No prerequisites besides basic R. The demo uses the GlobalPatterns example data set from mia (19216 taxa, 26 samples)."
+---
+
+```{r}
+#| label: slide
+#| include: false
+source("../R/live.R")
+# console width: 80 by default; narrower (chunk option `narrow: true`) so wide tables fit the code card without extra wraps
+knitr::opts_hooks$set(narrow = function(options) { options(width = if (isTRUE(options$narrow)) 68 else 80); options })
+```
+
+## Data containers {.smaller}
+
+- The core of software
+- Structured, standardized way to manage complex data
+- Enables modular, efficient workflows
+
+```{r}
+#| label: data_container
+#| fig-width: 5
+#| fig-height: 3.4
+#| fig-align: center
+#| fig-alt: "Three nested ellipses labelled COMMUNITY (top), METHODS (middle) and DATA CONTAINER (innermost), showing that the data container is the core on which methods and the community build."
+
+# Load libraries
+library(ggplot2)
+library(ggforce)
+
+# Adjusting the text positions for better alignment
+ellipse_data <- data.frame(
+    x = c(0, 0, 0),         # Centers of ellipses
+    y = c(2, 1, 0),         # Centers of ellipses
+    a = c(4, 3, 2),         # Widths of ellipses
+    b = c(3, 2, 1),         # Heights of ellipses
+    label = c("COMMUNITY", "METHODS", "DATA CONTAINER"),  # Labels for each ellipse
+    label_y = c(4, 1.75, 0) # Adjusted vertical positions for labels
+)
+
+# Plot with adjusted labels
+ggplot() +
+    geom_ellipse(data = ellipse_data, 
+                 aes(x0 = x, y0 = y, a = a, b = b, angle = 0),
+                 color = "darkgreen", fill = "grey90", alpha = 0.7) +
+    geom_text(data = ellipse_data, 
+              aes(x = x, y = label_y, label = label), 
+              size = 5, fontface = "bold") +
+    coord_fixed() +
+    theme_void()
+```
+
+::: notes
+
+**What to say.** In biology we usually have an abundance table, sample metadata, a taxonomy table, a phylogeny and more. Structured containers interlink these tables and data types. Managing such tables by hand becomes a burden and easily leads to errors, for example when the sample order differs between files.
+
+**Teaching cues (~2 min).** Transition: an everyday analogy on the next slide.
+
+**Idea of the slide.** Introduces the term data container. The three bullets: the data container is the core of software; it is a structured, standardized way to manage complex data; and it enables modular, efficient workflows. The figure shows three nested ellipses, with COMMUNITY outermost, METHODS in the middle and DATA CONTAINER innermost.
+
+**How to read the figure.** Read it from the inside out: the container is the core, the methods are built on top of the container (every method reads and writes the same kind of object), and the community (users and developers) builds on the methods. If the core is solid and shared, everything built on it can interoperate.
+
+:::
+
+##
+
+```{r}
+#| label: pages_and_book
+#| fig-alt: "A pile of loose paper sheets, an arrow, and a bound book: unordered pages become a structured whole."
+
+library(magick)
+
+img1 <- image_read("figures/pile_of_papers.webp")
+img2 <- image_read("figures/book.png")
+# Centre the pile vertically next to the taller book
+img1 <- image_extent(img1, geometry_size_pixels(image_info(img1)$width, image_info(img2)$height), gravity = "center", color = "none")
+arrow <- image_blank(width = 500, height = 1000, color = "none") %>%
+  image_annotate("→", size = 200, gravity = "center", color = "black")
+
+# Combine images with the arrow
+final_image <- image_append(c(img1, arrow, img2), stack = FALSE)
+
+# Display the final image
+final_image
+```
+
+::: notes
+
+**What to say.** The content is the same, but one is a mess and the other has structure: an order, a table of contents, pages that belong together. A container does for data what a book does for pages.
+
+**Teaching cues (~1 min).** Ask the question: would you rather read 100 pages from a pile of mess or from a book? Let the audience answer; nobody picks the pile. Transition: now the same idea for data.
+
+**Idea of the slide.** An everyday analogy in a picture. On the left a huge pile of loose, unordered paper sheets; an arrow; on the right a bound book (labelled DATA CONTAINER) that holds the same pages in a structured way.
+
+:::
+
+##
+
+```{r}
+#| label: data_and_data_container
+#| fig-alt: "Unorganized data files, an arrow, and the TreeSummarizedExperiment container schematic that holds the tables together in one object."
+
+library(magick)
+
+img1 <- image_read("figures/unorganized_data.webp")
+img2 <- image_read("figures/TreeSE.png")
+img2 <- image_scale(img2, "125%")
+# Centre the pile vertically next to the schematic
+img1 <- image_extent(img1, geometry_size_pixels(image_info(img1)$width, image_info(img2)$height), gravity = "center", color = "none")
+arrow <- image_blank(width = 500, height = 1000, color = "none") |>
+  image_annotate("→", size = 200, gravity = "center", color = "black")
+
+# Combine images with the arrow
+final_image <- image_append(c(img1, arrow, img2), stack = FALSE)
+
+# Display the final image
+final_image
+```
+
+::: notes
+
+**What to say.** Instead of managing the tables separately, we can put them into one data container, which keeps them aligned: you cannot reorder or subset one without the others following.
+
+**Teaching cues (~1 min).** Transition: what should a good container for microbiome data offer?
+
+**Idea of the slide.** The same analogy for data. On the left a pile of unorganized data files and tables (counts, taxonomy, metadata, ...); an arrow; on the right the schematic of a TreeSummarizedExperiment (TreeSE), the data container used in this course.
+
+**How to read the schematic.** It shows the tables arranged around one central block: the assays (stack of abundance tables) with samples as columns and features as rows, row data and row links for the features, column data and column links for the samples, the row tree and column tree (hierarchies), and metadata. It is introduced properly a few slides later.
+
+:::
+
+## Optimal container for microbiome data? {auto-animate=true .smaller}
+
+::: notes
+
+**What to say.** Ask the audience first: what would you want from a container for microbiome data? Think about what kinds of data and operations you have in your own projects.
+
+**Teaching cues (~30 s).** Collect two or three answers on the board before revealing the list, then compare with the slides; most of the answers will fit one of the five requirements.
+
+**Idea of the slide.** The start of a six-step build-up. The slide shows only the title, Optimal container for microbiome data?, and nothing else; the next slides add one requirement at a time (about 30 s each, about 3 min in total).
+
+:::
+
+## Optimal container for microbiome data? {auto-animate=true .smaller}
+
+- **Multiple assays**: seamless interlinking
+
+::: notes
+
+**What to say.** One data set typically has several versions of the main table: the original assay (raw counts) and its transformations (relative abundances, CLR, etc.), and possibly different experiments of the same samples. They should live together in one object and stay aligned, rather than as separate variables that can go out of sync. Example: raw counts, relative abundances and CLR-transformed data kept side by side in one object, as we will do in the transformation session.
+
+**Teaching cues (~30 s).** Advance when ready.
+
+**Idea of the slide.** Requirement 1: multiple assays, with seamless interlinking.
+
+:::
+
+## Optimal container for microbiome data? {auto-animate=true .smaller}
+
+- **Multiple assays**: seamless interlinking
+- **Hierarchical data**: supporting samples & features
+
+::: notes
+
+**What to say.** For features, the hierarchy is typically the taxonomic hierarchy (phylum, class, ..., species) or the phylogenetic tree. Samples can also be hierarchical: for example patients may be relatives, or the sampling places can be structured hierarchically. A good container represents these hierarchies explicitly so that methods can use them, for example to agglomerate taxa to a higher rank or to compute phylogeny-aware diversity.
+
+**Teaching cues (~30 s).** Advance.
+
+**Idea of the slide.** Requirement 2: hierarchical data, supporting both samples and features.
+
+:::
+
+## Optimal container for microbiome data? {auto-animate=true .smaller}
+
+- **Multiple assays**: seamless interlinking
+- **Hierarchical data**: supporting samples & features
+- **Side information**: extended capabilities & data types
+
+::: notes
+
+**What to say.** This is the information that describes samples and features: sample metadata (age, diagnosis, treatment), the taxonomy table, and so on. It must stay aligned with the abundance data, especially when you subset: if you remove a sample, its metadata row should disappear too. The container should also be able to hold further data types (reduced dimensions from an ordination, sequences, etc.).
+
+**Teaching cues (~30 s).** Advance.
+
+**Idea of the slide.** Requirement 3: side information, meaning extended capabilities and data types.
+
+:::
+
+## Optimal container for microbiome data? {auto-animate=true .smaller}
+
+- **Multiple assays**: seamless interlinking
+- **Hierarchical data**: supporting samples & features
+- **Side information**: extended capabilities & data types
+- **Optimized**: for speed & memory
+
+::: notes
+
+**What to say.** Data sets have grown in size, both sample-wise (more samples, population-scale cohorts) and feature-wise (more resolution, for example strain-level or ASV-level features). The container therefore has to use memory and computation efficiently, which also means that it should work with sparse data (most values are zero in microbiome data).
+
+**Teaching cues (~30 s).** Likely question: does the container load everything into memory? Not necessarily; assays can be backed by on-disk or sparse representations. Stay general if pressed. Advance.
+
+**Idea of the slide.** Requirement 4: optimized for speed and memory.
+
+:::
+
+## Optimal container for microbiome data? {auto-animate=true .smaller}
+
+- **Multiple assays**: seamless interlinking
+- **Hierarchical data**: supporting samples & features
+- **Side information**: extended capabilities & data types
+- **Optimized**: for speed & memory
+- **Integrated**: with other applications & frameworks
+
+::: notes
+
+**What to say.** The microbiome field no longer deals only with sequencing data; it combines different fields (metabolomics, host genomics, single-cell, etc.), so we need a way of applying methods from those fields to microbiome data. If we use the same container as other fields, we can reuse their methods (innovations from other fields) and advance bioinformatics in collaboration with them.
+
+**Teaching cues (~30 s).** The feature list is now complete; the final build on the next slide adds the take-home sentence.
+
+**Idea of the slide.** Requirement 5: integrated with other applications and frameworks.
+
+:::
+
+## Optimal container for microbiome data? {auto-animate=true .smaller}
+
+- **Multiple assays**: seamless interlinking
+- **Hierarchical data**: supporting samples & features
+- **Side information**: extended capabilities & data types
+- **Optimized**: for speed & memory
+- **Integrated**: with other applications & frameworks
+
+_Reduce overlapping efforts, improve interoperability, ensure sustainability._
+
+::: notes
+
+**What to say.** Summarize the five requirements in one breath: multiple assays, hierarchies, side information, speed and memory, integration. Bioconductor aims to harmonize the data format so that the same format can be used through the whole ecosystem. In biological data science, similar techniques are used regardless of the field, so one shared container avoids duplicate work, makes tools interoperable, and keeps the software maintainable in the long term.
+
+**Teaching cues (~1 min).** Transition: Bioconductor's answer to these requirements is the SummarizedExperiment family, starting with its extension for microbiome data, TreeSummarizedExperiment.
+
+**Idea of the slide.** The complete list of five requirements, plus an italic take-home sentence at the bottom: Reduce overlapping efforts, improve interoperability, ensure sustainability.
+
+:::
+
+## `r BiocStyle::Biocpkg("TreeSummarizedExperiment")`
+<small>[@Huang2021]</small>
+
+![](figures/TreeSE.png){fig-alt="TreeSummarizedExperiment class" fig-align="center" width=10%}
+
+::: notes
+
+**What to say.** Subsetting or reordering the object keeps all of these parts aligned automatically.
+
+**Teaching cues (~3 min).** Go through every slot, and ask students to say what would be stored where for their own data. Transition: the parent class, SummarizedExperiment.
+
+**Idea of the slide.** The TreeSummarizedExperiment (TreeSE) class (Huang et al. 2021, F1000Research), the container used throughout the course. The slide shows its schematic. It is an extension of SummarizedExperiment, tailored for biological data science with hierarchical data.
+
+**How to read the schematic.** Walk through every slot:
+
+- **assays:** the stack of abundance tables (for example counts, relabundance, clr). Rows are features (taxa), columns are samples; all assays have the same dimensions.
+- **rowData:** information about the features, for example the taxonomy table; **colData:** the sample metadata. Both are tables with one row per feature or sample.
+- **rowTree and colTree:** hierarchies for features (for example the phylogenetic tree) and for samples, with rowLinks and colLinks that map the rows or columns to nodes of the trees.
+- **referenceSeq:** reference sequences of the features; **altExps:** alternative experiments (for example data agglomerated to a higher taxonomic rank) with the same samples; **reducedDims:** ordination results; **metadata:** free-form extra information.
+
+:::
+
+## `r BiocStyle::Biocpkg("SummarizedExperiment")`
+<small>[@Huber2015]</small>
+
+```{r}
+#| label: se_field
+#| fig-align: "right"
+#| eval: true
+
+
+if( !require("BiocManager") ){
+    install("BiocManager")
+}
+pkgs <- c("BiocPkgTools", "lubridate", "tidyverse")
+temp <- sapply(pkgs, function(pkg){
+    if( !require(pkg, character.only = TRUE) ){
+        BiocManager::install(pkg)
+        library(pkg, character.only = TRUE)
+    }
+})
+
+# Get packages and info based on their BiocViews
+pkgs <- live_bioc_pkg_list()
+#
+pkgs[["SE"]] <- sapply(pkgs[["Depends"]], function(x) any(grepl("summarizedexperiment", x, ignore.case = TRUE)) )
+pkgs <- pkgs[pkgs[["SE"]], ]
+fields <- sapply(pkgs$biocViews, function(x){
+    field <- "Other"
+    if( any(grepl("genomic|genetic|gene|genom|DNA", x, ignore.case = TRUE)) ){
+        field <- "Genomics"
+    }
+    if( any(grepl("proteomics|protein", x, ignore.case = TRUE)) ){
+        field <- "Proteomics"
+    }
+    if( any(grepl("metabolomics|metabolome|metabolite|Lipidom|massspectro", x, ignore.case = TRUE)) ){
+        field <- "Metabolomics"
+    }
+    if( any(grepl("transcripto|RNA-seq|RNA", x, ignore.case = TRUE)) ){
+        field <- "Transcriptomics"
+    }
+    if( any(grepl("immuno", x, ignore.case = TRUE)) ){
+        field <- "Immunology"
+    }
+    if( any(grepl("cytom", x, ignore.case = TRUE)) ){
+        field <- "Cytometrics"
+    }
+    if( any(grepl("microarray|chip", x, ignore.case = TRUE)) ){
+        field <- "Microarray"
+    }
+    if( any(grepl("single-cell|singlecell", x, ignore.case = TRUE)) ){
+        field <- "Single-cell"
+    }
+    if( any(grepl("metagenom|microbiome|16S|microbiota|amplicon|shotgun|microb|metatranscript|metametabolo|metaproteo", x, ignore.case = TRUE)) ){
+        field <- "Microbiome"
+    }
+    return(field)
+})
+pkgs[["Field"]] <- fields
+pkgs[pkgs[["Package"]] %in% c("mia", "miaViz", "miaSim", "iSEEtree", "HoloFoodR", "MGnifyR"), "Field"] <- "Microbiome"
+# Get download stats 
+df <- live_bioc_download_stats()
+# Subset to include only packages which BiocView we have
+df <- df[df[["Package"]] %in% pkgs$Package, ]
+# Add field info
+df[["Field"]] <- pkgs[match(df[["Package"]], pkgs[["Package"]]), "Field"][[1]]
+# df <- df[df$Package %in% pkgs$Package, ] # Take into account only current packages
+pkgs <- pkgs[, c("Package", "SE", "Field")]
+# Get table that shows which package is available in each date
+dates <- df$Date |> unique()
+dates <- dates[ dates < floor_date(Sys.time(), "month") ]
+available <- lapply(dates, function(date){
+    temp <- df[df[["Date"]] == date, ]
+    temp <- temp[match(unique(df$Package), temp$Package), ]
+    temp <- temp[["Nb_of_distinct_IPs"]] > 0 | temp[["Nb_of_downloads"]] > 0
+    temp[is.na(temp)] <- FALSE
+    temp <- as.numeric(temp)
+    return(temp)
+})
+available <- do.call(cbind, available) |> as.data.frame()
+rownames(available) <- unique(df[["Package"]])
+colnames(available) <- dates
+#
+ind <- pkgs[match(unique(df[["Package"]]), pkgs[["Package"]]), "Field"][[1]]
+pkgs_date <- rowsum(available, group = ind)
+# Put into long format
+pkgs_date <- pkgs_date |>
+    rownames_to_column("Field") |>
+    pivot_longer(
+        cols = colnames(pkgs_date)[ !colnames(pkgs_date) %in% c("Field")], 
+        names_to = "Date",
+        values_to = "N"
+    )
+pkgs_date[["Date"]] <- pkgs_date[["Date"]] |> as.Date()
+
+# Create a plot that shows number of package through date
+p <- ggplot(pkgs_date, aes(x = Date, y = N, fill = Field)) +
+    geom_area() +
+    theme_classic(base_size = 18) +
+    scale_fill_brewer(palette = "Paired") +
+    labs(x = "Year", y = "Number of packages") +
+    scale_y_continuous(expand = c(0, 0), limits = c(0, NA))
+p
+```
+
+::: notes
+
+**What to say.** The same data container is used in many fields, so to analyse multi-omics data you need to know only one data container. Packages for many omics build on SE, and the TreeSE is an extension of it, so tools from other fields can be applied to microbiome data. Each coloured band is one field; note that the microbiome band is a small but growing part of the picture.
+
+**Heads-up for the teacher:** the plot is computed live from the Bioconductor package lists and download statistics when the slides are built, so the exact numbers change, and the field classification is based on keyword matching in the package descriptions and is approximate. If the render fell back to cached data, the plot still shows the last good copy.
+
+**Teaching cues (~1 min).** Do not dwell on the details. Transition: when SE is not enough, MultiAssayExperiment.
+
+**Idea of the slide.** The parent class, SummarizedExperiment (SE, Huber et al. 2015, Nature Methods). The plot is a stacked area chart that shows the number of Bioconductor packages that depend on SummarizedExperiment over time (x-axis: years, roughly 2010 to 2026; y-axis: number of packages), with the areas coloured by field: genomics, immunology, metabolomics, microarray, microbiome, proteomics, single-cell, transcriptomics and other. The total grows steadily to well over 100 packages.
+
+:::
+
+## `r BiocStyle::Biocpkg("MultiAssayExperiment")`
+<small>[@ramos2017]</small>
+
+- For more complex sample mapping
+
+![](figures/MultiAssayExperiment.png){fig-alt="MultiAssayExperiment class" fig-align="center" width=10%}
+
+::: notes
+
+**What to say.** The TreeSE already supports linking multiple experiments (altExps), but this is more flexible: the TreeSE requires one-to-one mapping of samples, whereas usually some samples are missing from some experiments, or one patient has several samples in one layer. The MAE handles that through the sample map, and each experiment may have its own features and samples.
+
+**Teaching cues (~1 min).** Likely question: when do I need it? When different assays are measured on partly different sets of samples. Transition: live demo.
+
+**Idea of the slide.** The MultiAssayExperiment (MAE, Ramos et al. 2017, Cancer Research) for more complex sample mapping. The figure shows its structure: experiments(mae) is a collection of experiments (stack of assay tables, each with its own rows and columns); colData(mae) is a table of the subjects (patients) that the experiments are linked to; and the sampleMap(mae) table links each experiment column (colname) to a primary subject (patient), in the columns assay, primary and colname.
+
+:::
+
+## Demonstration
+
+::: notes
+
+**What to say.** Now we look at a real TreeSE and its parts, to connect the schematic to an object in R.
+
+**Teaching cues (~15 s, total demo about 5 min).** Switch to a live R session if possible (or step through the next four slides). Prerequisite: the mia package is installed; the demo uses the GlobalPatterns example data set.
+
+**Idea of the slide.** A section divider (no content): start of the live demo of a TreeSE. The next four slides show the code, with its output, in turn.
+
+:::
+
+## {auto-animate="true"}
+
+```r
+print(tse)
+```
+
+```{r}
+#| label: show_treese
+library(mia)
+data(GlobalPatterns)
+tse <- GlobalPatterns
+tse
+```
+
+::: notes
+
+**What to say.** The printout matches the schematic: it lists the slots. Find assays, rowData, colData and rowTree in the printout. Empty slots (altExps, reducedDims, colTree) just mean that nothing is stored there yet.
+
+**Teaching cues (~1.5 min).** Run it live, and ask students what the dimensions mean. Transition: look inside the assay.
+
+**Idea of the slide.** Step 1: print the object. The code: library(mia); data(GlobalPatterns); tse <- GlobalPatterns; and print(tse), with the printout shown below.
+
+**What to read in the output.** class: TreeSummarizedExperiment; dim: 19216 26, meaning 19216 taxa (rows) and 26 samples (columns); one assay, counts; rownames and the 7 rowData columns (Kingdom, Phylum, ..., Genus, Species); colnames of the samples and the 7 colData columns (such as X.SampleID, Primer, SampleType, Description); reducedDimNames and altExpNames empty; rowTree: 1 phylo tree with 19216 leaves; colTree: NULL.
+
+:::
+
+## {auto-animate="true" .smaller}
+
+```r
+assay(tse, "counts")
+```
+
+```{r}
+#| label: show_assay
+assay(tse, "counts")
+```
+
+::: notes
+
+**What to say.** An assay is just a matrix, so any matrix-based R method can be applied to it; the container adds the context around it. The second argument chooses which assay; there can be several.
+
+**Teaching cues (~1 min).** Transition: the sample metadata.
+
+**Idea of the slide.** Step 2: look at the assay. The code assay(tse, "counts") returns the abundance table.
+
+**What to read in the output.** A plain matrix: rows are taxa (the row names are feature IDs such as 549322), columns are samples (CL3, CC1, SV1, M31Fcsw, ...), and the cells are read counts. Only the first rows and columns are shown. Most of the visible values are zero, which illustrates the zero-inflation from the transformation session.
+
+:::
+
+## {auto-animate="true" .smaller}
+
+```r
+colData(tse)
+```
+
+```{r}
+#| label: show_coldata
+#| narrow: true
+colData(tse)
+```
+
+::: notes
+
+**What to say.** colData holds one row per sample, in the same order as the columns of the assays. This is the place for all sample-level variables (diagnosis, age, treatment) which you later use to colour or group the plots.
+
+**Teaching cues (~1 min).** Transition: subsetting.
+
+**Idea of the slide.** Step 3: the sample metadata. The code colData(tse) returns the sample table.
+
+**What to read in the output.** A DataFrame with 26 rows (one per sample) and 7 columns: X.SampleID, Primer, Final_Barcode, Barcode_truncated_plus_T, Barcode_full_length, SampleType and Description. The row names are the sample names (CL3, CC1, SV1, ...). SampleType, for example Soil or Feces, is the main biological variable, and the barcode columns are technical sequencing information.
+
+:::
+
+## {auto-animate="true" .smaller}
+
+```r
+tse <- tse[1:5, c(1, 4)]
+colData(tse)
+```
+
+```{r}
+#| label: subset
+#| narrow: true
+tse[1:5, c(1, 4)] |> colData()
+```
+
+::: notes
+
+**What to say.** Subsetting with [rows, columns] subsets all parts together: assays, rowData, colData and the tree stay aligned automatically. You never have to subset the metadata separately. This is the main benefit of the container and the main source of bugs avoided.
+
+**Heads-up for the teacher:** the code shown on the slide assigns the result back to tse, but the code that actually produced the output below only prints the subset; if you run the slide code live, tse is overwritten with the small object, and later demo steps will use that. Use a new name (for example tse_small) or reload the data first.
+
+**Teaching cues (~1.5 min).** Ask students what dim(tse) would be after the subset. Transition: exercises.
+
+**Idea of the slide.** Step 4, the main benefit of the container. The code on the slide is tse <- tse[1:5, c(1, 4)] followed by colData(tse). It subsets the object with [rows, columns]: the first five taxa and samples number 1 and 4 (CL3 and M31Fcsw). The output is the colData of only these two samples (2 rows, 7 columns).
+
+:::
+
+## Exercises
+
+From [OMA online book, Chapter 3: Data containers](https://microbiome.github.io/OMA/docs/devel/pages/containers.html)
+
+- All exercises
+
+::: notes
+
+**What to say.** The exercises use the same object and functions as the demo, and they let students explore the slots themselves.
+
+**Idea of the slide.** The exercise slide: students work on all exercises of chapter 3, Data containers, of the OMA online book (link on the slide).
+
+**Teaching cues.** Hands-on time. Walk around and help with installation problems first (package installation takes a long time and is the most common blocker). Typical problems: confusing rows and columns in [rows, columns], and wrong assay names.
+
+:::
+
+## References
+
+::: notes
+
+**What to say.** Nothing to present; point students to these papers if they want the technical background of the containers.
+
+**Idea of the slide.** The bibliography: Huang et al. 2021 (TreeSummarizedExperiment), Huber et al. 2015 (SummarizedExperiment) and Ramos et al. 2017 (MultiAssayExperiment), cited on the earlier slides.
+
+:::

@@ -1,0 +1,2031 @@
+---
+date: "2025-07-07"
+title: Brain, bacteria, and behaviour summer course
+subtitle: July 7 - July 11, 2025
+title-slide-attributes:
+  data-notes: "OPENING (title slide, ~3 min). IDEA OF THE SLIDE: the title slide of the five-day summer course Brain, bacteria, and behaviour (7 to 11 July 2025), a hands-on introduction to microbiome data analysis with R and Bioconductor, built around the Orchestrating Microbiome Analysis (OMA) online book. WHAT TO SAY: welcome the participants, introduce yourself and the course aim: by Friday they should be able to load a microbiome data set into the standard Bioconductor container, preprocess it, describe diversity within and between samples, test which taxa differ between groups and combine microbiome data with other omics data. Give the plan: Day 1 Bioconductor, data containers and reproducible reporting with Quarto; Day 2 preprocessing and alpha diversity; Day 3 beta diversity, ordination and differential abundance; Day 4 multiomics integration, wrap-up and feedback. Every topic follows the same rhythm: a short lecture, a live demonstration, then exercises from the OMA book. TEACHING CUES: check that everyone has R, RStudio and the course packages installed before starting, and that they can open the OMA book. Heads-up for the teacher: the subtitle line under the title renders as 'Invalid Date' on the slide (the date text July 7-11 cannot be parsed); ignore it. Next slide only shows the build date; skip it quickly."
+---
+
+```{r}
+#| label: slide
+#| include: false
+source("../R/live.R")
+```
+
+**Rendered on:** `r format(Sys.time(), "%Y-%m-%d %H:%M")`
+
+::: notes
+
+**What to say:** nothing substantive. Welcome the group (see the title slide notes for the opening talk and the plan of the week) and move on straight away.
+
+~30 s. IDEA OF THE SLIDE: this is not a lecture slide. It only prints the time when the slides were last built (the Rendered on line), which is useful for the teacher to see that the handout is current, because several figures and numbers (the Bioconductor package chart, the mia download ranking, the conference web page screenshot) are computed or fetched from the web at build time.
+
+**Teaching cue:** if you did not give the opening on the title slide, do it here: five days, lecture plus demo plus exercises per topic, material in the OMA online book, and check that R, RStudio and the packages work on every laptop. Next: the Day 1 divider.
+
+:::
+
+
+# Day 1
+
+::: notes
+
+**What to say:** today is about the foundations: what Bioconductor and the mia ecosystem are, why microbiome data are stored in a dedicated data container (the TreeSummarizedExperiment), and how to write reproducible reports with Quarto. **Set expectations:** each topic is a short lecture, then a live demo, then hands-on exercises from the OMA book, and most of the learning happens in the exercises.
+
+~30 s. IDEA OF THE SLIDE: a section divider that opens the first day. It carries no content, only the day label.
+
+**Teaching cue:** ask who has used R before and who has used RStudio or Quarto, to calibrate the speed (a show of hands is enough). Next: the big picture of a microbiome study.
+
+:::
+
+##
+
+```{r}
+#| fig-alt: "Flow diagram of the analysis: samples, FASTQ files, abundance table and results, connected by arrows labelled sequencing, taxonomy mapping and statistical analysis."
+#| label: flow1
+#| fig-width: 7
+#| fig-height: 3.2
+
+library(ggplot2)
+library(tidyverse)
+
+# Boxes data: 4 boxes at x = 1, 2, 3, 4
+boxes <- data.frame(
+    label = c("Samples", "FASTQ\nFiles", "Abundance\nTable", "Results"),
+    x = 1:4,
+    y = 1
+)
+
+# Arrows data: between boxes, so arrows from 1→2, 2→3, 3→4
+arrow_labels <- data.frame(
+    x = c(1.5, 2.5, 3.5),
+    y = rep(1.25, 3),
+    label = c("Sequencing", "Taxonomy\nMapping", "Statistical\nAnalysis")
+)
+
+w <- 0.4
+h <- 0.2
+
+# For fill colors
+boxes$fill <- c("lightblue", "lightblue", "lightblue", "lightblue")
+
+ggplot(boxes) +
+    geom_rect(aes(xmin = x - w, xmax = x + w, ymin = y - h, ymax = y + h, fill = fill), color = "black") +
+    geom_text(aes(x = x, y = y, label = label), size = 5) +
+    # arrows between boxes
+    geom_segment(aes(x = 1 + w, xend = 2 - w, y = y, yend = y),
+                 arrow = arrow(length = unit(0.25, "cm")), linewidth = 0.7) +
+    geom_segment(aes(x = 2 + w, xend = 3 - w, y = y, yend = y),
+                 arrow = arrow(length = unit(0.25, "cm")), linewidth = 0.7) +
+    geom_segment(aes(x = 3 + w, xend = 4 - w, y = y, yend = y),
+                 arrow = arrow(length = unit(0.25, "cm")), linewidth = 0.7) +
+    geom_text(data = arrow_labels, aes(x = x, y = y, label = label), size = 4.5, vjust = 0) +
+    scale_fill_identity() +
+    theme_void() +
+    xlim(0.5, 4.5) +
+    ylim(0.7, 1.5)
+```
+
+::: notes
+
+**What to say:** samples (for example stool) are sequenced and the sequencer produces FASTQ files with raw reads; the reads are mapped to taxonomy (or clustered into sequence variants) which gives an **abundance table: rows are taxa, columns are samples, values are counts**; statistical analysis of that table produces the biological results. All boxes are blue on this slide, nothing is highlighted yet.
+
+**Likely question:** where are the FASTQ and taxonomic profiling steps taught? Upstream, in bioinformatics pipelines, and not in this course. **Transition:** the next slide highlights the part we cover.
+
+~1 min. IDEA OF THE SLIDE: a simple flow diagram of a typical microbiome study. Four light blue boxes are connected by arrows from left to right: Samples, then FASTQ Files (arrow label: Sequencing), then Abundance Table (arrow label: Taxonomy Mapping), then Results (arrow label: Statistical Analysis). It is there to place this course inside the whole pipeline before any code is shown.
+
+:::
+
+##
+
+```{r}
+#| fig-alt: "The same flow diagram with the abundance table and results boxes highlighted in red."
+#| label: flow2
+#| fig-width: 7
+#| fig-height: 3.2
+
+# For fill colors
+boxes$fill <- c("lightblue", "lightblue", "red", "red")
+
+ggplot(boxes) +
+    geom_rect(aes(xmin = x - w, xmax = x + w, ymin = y - h, ymax = y + h, fill = fill), color = "black") +
+    geom_text(aes(x = x, y = y, label = label), size = 5) +
+    # arrows between boxes
+    geom_segment(aes(x = 1 + w, xend = 2 - w, y = y, yend = y),
+                 arrow = arrow(length = unit(0.25, "cm")), linewidth = 0.7) +
+    geom_segment(aes(x = 2 + w, xend = 3 - w, y = y, yend = y),
+                 arrow = arrow(length = unit(0.25, "cm")), linewidth = 0.7) +
+    geom_segment(aes(x = 3 + w, xend = 4 - w, y = y, yend = y),
+                 arrow = arrow(length = unit(0.25, "cm")), linewidth = 0.7) +
+    geom_text(data = arrow_labels, aes(x = x, y = y, label = label), size = 4.5, vjust = 0) +
+    scale_fill_identity() +
+    theme_void() +
+    xlim(0.5, 4.5) +
+    ylim(0.7, 1.5)
+
+```
+
+
+::: notes
+
+**What to say:** **the course starts from the abundance table**: we assume sequencing and taxonomy assignment have been done and we focus on getting from the table to results, that is, on data handling, preprocessing, diversity, differential abundance and integration with other omics. Stress that this is exactly the stage where R and Bioconductor take over from the command line tools.
+
+**Pitfall:** students sometimes expect to learn read processing (quality filtering, DADA2, taxonomic classifiers); say clearly that this is out of scope and that the OMA book links to pipelines. **Transition:** introduce Bioconductor, the software home for the analysis.
+
+~1 min. IDEA OF THE SLIDE: the same flow diagram, but now the last two boxes, Abundance Table and Results, are filled red, while Samples and FASTQ Files stay light blue. Red marks the part this course covers.
+
+:::
+
+## Bioconductor
+
+- Community-driven open-source project
+
+1. Training programs & workshops
+2. Conferences & community support
+3. Bioinformatics software
+
+![](figures/bioconductor_logo_rgb.jpg){fig-alt="Bioconductor logo." fig-align="right" width=10%}
+
+::: notes
+
+**What to say:** Bioconductor is **a community-driven open-source project for bioinformatics software in R**. It has three pillars: (1) training programs and workshops, (2) conferences and community support, (3) the software itself. Define: Bioconductor is a repository of R packages, with its own release cycle (twice a year), separate from CRAN.
+
+**Likely question:** how is it different from CRAN? Bioconductor packages are peer reviewed, tested, documented with vignettes and share common data structures (next slides), whereas CRAN has fewer requirements on shared structures. **Transition:** a quick look at the community side, the annual conference.
+
+~2 min. IDEA OF THE SLIDE: introduces Bioconductor. A first bullet says it is a community-driven open-source project, followed by a numbered list of three things it provides, and the Bioconductor logo at the bottom right. The same slide appears again after the conference screenshot, so the speaker can walk through the three pillars one by one.
+
+:::
+
+##
+
+```{r}
+#| label: bioconductor
+#| fig-alt: "Screenshot of the EuroBioC2025 conference web page with important dates and a group photo."
+live_screenshot("https://eurobioc2025.bioconductor.org/", name = "eurobioc2025-bioconductor-org", vwidth = 1200, vheight = 800)
+```
+
+::: notes
+
+**What to say:** the Bioconductor community meets every year at the European Bioconductor conference (and in other regions) and the plenary sessions are recorded and public, so anyone can learn from them. The text on the screenshot is too small to read, so do not try; the point is that this is a living community with real people.
+
+**Heads-up for the teacher:** the screenshot is fetched at build time, so the content may change. **Transition:** back to the three pillars, and then software.
+
+~30 s. IDEA OF THE SLIDE: a live screenshot of the web page of the European Bioconductor conference EuroBioC2025 (Barcelona, September 2025). It shows the page header, a list of important dates (call for abstracts, registration, workshops, conference days) and a group photo from a past meeting. It illustrates pillar 2, conferences and community.
+
+:::
+
+## Bioconductor
+
+- Community-driven open-source project
+
+1. Training programs & workshops
+2. Conferences & community support
+3. Bioinformatics software
+
+![](figures/bioconductor_logo_rgb.jpg){fig-alt="Bioconductor logo." fig-align="right" width=10%}
+
+::: notes
+
+**What to say:** recap the three pillars in one sentence and point at the third, software: that is the focus of the next slide. Do not spend time here. **Transition:** how big is the software collection?
+
+~20 s. IDEA OF THE SLIDE: an exact repeat of the earlier Bioconductor slide (community-driven open-source project; training, community, software; logo). It is repeated so the talk can return to the list after the conference screenshot.
+
+:::
+
+## Software
+
+- ~2,300 R packages
+- Review, testing, documentation
+
+```{r}
+#| fig-alt: "Stacked area chart of the number of Bioconductor packages over time, by field such as genomics, microbiome and proteomics; the total reaches about 2,300 packages."
+#| label: bioc_packages
+#| eval: true
+
+# Get packages and info based on their BiocViews
+pkgs <- live_bioc_pkg_list()
+#
+pkgs[["SE"]] <- sapply(pkgs$Depends, function(x) any(grepl("summarizedexperiment", x, ignore.case = TRUE)) )
+fields <- sapply(pkgs$biocViews, function(x){
+    field <- "Other"
+    if( any(grepl("genomic|genetic|gene|genom|DNA", x, ignore.case = TRUE)) ){
+        field <- "Genomics"
+    }
+    if( any(grepl("proteomics|protein", x, ignore.case = TRUE)) ){
+        field <- "Proteomics"
+    }
+    if( any(grepl("metabolomics|metabolome|metabolite|Lipidom|massspectro", x, ignore.case = TRUE)) ){
+        field <- "Metabolomics"
+    }
+    if( any(grepl("transcripto|RNA-seq|RNA", x, ignore.case = TRUE)) ){
+        field <- "Transcriptomics"
+    }
+    if( any(grepl("immuno", x, ignore.case = TRUE)) ){
+        field <- "Immunology"
+    }
+    if( any(grepl("cytom", x, ignore.case = TRUE)) ){
+        field <- "Cytometrics"
+    }
+    if( any(grepl("microarray|chip", x, ignore.case = TRUE)) ){
+        field <- "Microarray"
+    }
+    if( any(grepl("single-cell|singlecell", x, ignore.case = TRUE)) ){
+        field <- "Single-cell"
+    }
+    if( any(grepl("metagenom|microbiome|16S|microbiota|amplicon|shotgun|microb|metatranscript|metametabolo|metaproteo", x, ignore.case = TRUE)) ){
+        field <- "Microbiome"
+    }
+    return(field)
+})
+pkgs[["Field"]] <- fields
+pkgs[pkgs[["Package"]] %in% c("mia", "miaViz", "miaSim", "iSEEtree", "HoloFoodR", "MGnifyR"), "Field"] <- "Microbiome"
+# Get download stats 
+df <- live_bioc_download_stats()
+# Subset to include only packages which BiocView we have
+df <- df[df$Package %in% pkgs$Package, ]
+# submitted <- BiocPkgTools::firstInBioc(df)
+# df <- df[df$Package %in% pkgs$Package, ] # Take into account only current packages
+pkgs <- pkgs[, c("Package", "SE", "Field")]
+# Get table that shows which package is available in each date
+dates <- df$Date |> unique()
+dates <- dates[ dates < lubridate::floor_date(Sys.time(), "month") ]
+available <- lapply(dates, function(date){
+    temp <- df[df[["Date"]] == date, ]
+    temp <- temp[match(unique(df$Package), temp$Package), ]
+    temp <- temp[["Nb_of_distinct_IPs"]] > 0 | temp[["Nb_of_downloads"]] > 0
+    temp[is.na(temp)] <- FALSE
+    temp <- as.numeric(temp)
+    return(temp)
+})
+available <- do.call(cbind, available) |> as.data.frame()
+rownames(available) <- unique(df$Package)
+colnames(available) <- dates
+#
+ind <- pkgs[match(unique(df$Package), pkgs$Package), "Field"][[1]]
+pkgs_date <- rowsum(available, group = ind)
+# Put into long format
+library(tidyverse)
+pkgs_date <- pkgs_date %>%
+    rownames_to_column("Field") %>%
+    pivot_longer(
+        cols = colnames(pkgs_date)[ !colnames(pkgs_date) %in% c("Field")], 
+        names_to = "Date",
+        values_to = "N"
+    )
+pkgs_date[["Date"]] <- as.Date(pkgs_date[["Date"]])
+
+# Create a plot that shows number of package through date
+p1 <- ggplot(pkgs_date, aes(x = Date, y = N, fill = Field)) +
+    geom_area() + theme_classic() + scale_fill_brewer(palette = "Paired") +
+    labs(x = "Year", y = "Number of packages") +
+    scale_x_date(
+        expand = c(0, 0),
+        limits = c(min(pkgs_date[["Date"]]), max(pkgs_date[["Date"]]))
+    ) +
+  theme_classic(base_size = 18)
+p1
+```
+
+::: notes
+
+**What to say:** **Bioconductor has grown to roughly 2,300 packages, all reviewed, tested and documented**. The chart is computed from Bioconductor package lists and download statistics when the slides are built, so it is current. Ask students to find the microbiome band in the legend; microbiome packages are a small but growing part of the whole.
+
+**Pitfall and question:** how are fields assigned? By keyword matching on the package BiocViews, a few packages are assigned by hand, so the split is approximate. **Transition:** how can so many packages work together? Through shared data containers.
+
+~2 min. IDEA OF THE SLIDE: two bullets (about 2,300 R packages; review, testing, documentation) and a stacked area chart. The x axis is time (years from about 2010 to 2025), the y axis is the number of Bioconductor packages, and each coloured band is a field of research (cytometrics, genomics, immunology, metabolomics, microarray, microbiome, proteomics, single-cell, transcriptomics, other, see the legend). The total height at any date is the number of packages available then, and it grows steadily to about 2,300 at the right edge.
+
+:::
+
+## Data containers form the core {.smaller}
+
+```{r}
+#| fig-alt: "Three nested ellipses labelled community, methods and data container, with the data container innermost."
+#| label: data_container
+
+# Load libraries
+library(ggplot2)
+library(ggforce)
+
+# Adjusting the text positions for better alignment
+ellipse_data <- data.frame(
+    x = c(0, 0, 0),         # Centers of ellipses
+    y = c(2, 1, 0),         # Centers of ellipses
+    a = c(4, 3, 2),         # Widths of ellipses
+    b = c(3, 2, 1),         # Heights of ellipses
+    label = c("COMMUNITY", "METHODS", "DATA CONTAINER"),  # Labels for each ellipse
+    label_y = c(4, 1.75, 0) # Adjusted vertical positions for labels
+)
+
+# Plot with adjusted labels
+ggplot() +
+    geom_ellipse(data = ellipse_data, 
+                 aes(x0 = x, y0 = y, a = a, b = b, angle = 0),
+                 color = "darkgreen", fill = "grey90", alpha = 0.7) +
+    geom_text(data = ellipse_data, 
+              aes(x = x, y = label_y, label = label), 
+              size = 5, fontface = "bold") +
+    coord_fixed() +
+    theme_void()
+```
+
+::: notes
+
+**What to say:** **the data container is the core of the ecosystem**: methods (packages that do analyses and plots) are built on top of the container, and the community develops those methods. If everybody stores data in the same container, then methods written by different people can be combined into workflows, and a new user can learn once and use many tools. Without a shared container every package needs its own import and conversion code.
+
+~1.5 min. IDEA OF THE SLIDE: three nested ellipses, labelled from outside to inside COMMUNITY, METHODS and DATA CONTAINER. The data container is the innermost, smallest ellipse. It is a conceptual picture, no data.
+
+**Teaching cue:** keep it conceptual; the next two slides make the idea concrete with pictures. **Transition:** what a container means in practice.
+
+:::
+
+##
+
+```{r}
+#| fig-alt: "A pile of loose papers, an arrow, and a neatly bound book labelled data container."
+#| label: pages_and_book
+
+library(magick)
+
+img1 <- image_read("figures/pile_of_papers.webp")
+img2 <- image_read("figures/book.webp")
+arrow <- image_blank(width = 500, height = 1000, color = "none") %>%
+  image_annotate("→", size = 200, gravity = "center", color = "black")
+
+# Combine images with the arrow
+final_image <- image_append(c(img1, arrow, img2), stack = FALSE)
+
+# Display the final image
+final_image
+```
+
+::: notes
+
+**What to say:** a typical project has an abundance table in one file, sample metadata in another, taxonomy in a third and a tree in a fourth; keeping them aligned by hand is error prone (reorder the samples in one file and everything silently breaks). **A data container is the book: all parts bound together in one object that keeps them consistent.**
+
+~1 min. IDEA OF THE SLIDE: on the left a pile of loose papers, in the middle an arrow, on the right a neat, bound book with the title Data container. It is a metaphor for moving from scattered data to organised data.
+
+**Teaching cue:** ask the audience how they store data for their own projects today (many spreadsheets in many folders?). **Transition:** what the book looks like for microbiome data.
+
+:::
+
+##
+
+```{r}
+#| fig-alt: "Unorganised data tables, an arrow, and the TreeSummarizedExperiment diagram."
+#| label: data_and_data_container
+
+library(magick)
+
+img1 <- image_read("figures/unorganized_data.webp")
+img2 <- image_read("figures/TreeSE.png")
+img2 <- image_scale(img2, "200%")  # This will make img2 twice as big
+arrow <- image_blank(width = 500, height = 1000, color = "none") %>%
+  image_annotate("→", size = 200, gravity = "center", color = "black")
+
+# Combine images with the arrow
+final_image <- image_append(c(img1, arrow, img2), stack = FALSE)
+
+# Display the final image
+final_image
+```
+
+::: notes
+
+**What to say:** the book for microbiome data is the TreeSummarizedExperiment. **It keeps the abundance table, the sample metadata, the feature (taxonomy) metadata and the phylogenetic trees together and aligned.** Do not explain every box yet; the next slide does that in detail.
+
+~1 min. IDEA OF THE SLIDE: on the left a cartoon of unorganised data tables, an arrow, and on the right the diagram of the TreeSummarizedExperiment (TreeSE) class, enlarged. It repeats the metaphor of the previous slide, now with the real container.
+
+**Teaching cue:** the diagram is dense, just say that it will be explained piece by piece. **Transition:** the next slide shows the same picture alone.
+
+:::
+
+## TreeSummarizedExperiment
+
+
+![](figures/TreeSE.png){fig-alt="TreeSummarizedExperiment class" fig-align="center" width=10%}
+
+::: notes
+
+**What to say:** **assays = the numbers, rowData = information about features, colData = information about samples, trees = relationships**. The key property: everything is aligned by rows and columns, so subsetting samples or features subsets all parts consistently and automatically.
+
+**Likely question:** what is the difference to phyloseq? The same idea, but TreeSE builds on the general Bioconductor SummarizedExperiment class, so many tools from other omics fields work with it directly. **Transition:** look at a real object in R.
+
+~2 min. IDEA OF THE SLIDE: the diagram of the TreeSummarizedExperiment class alone (the picture is small on the slide). Its parts: the assays (one or more matrices of the same size, for example counts, relative abundances, CLR) in the middle; the rows are features (taxa) and the columns are samples; rowData is a table describing the rows (for example the taxonomic ranks); colData is a table describing the columns (sample metadata, such as patient status or age); rowTree and colTree hold phylogenetic or other trees for rows or columns; the side boxes carry row and column links and other metadata.
+
+:::
+
+## {.smaller}
+
+::: columns
+::: {.column width="50%"}
+
+```{r}
+#| label: slide-2
+library(mia)
+data("GlobalPatterns")
+GlobalPatterns
+```
+
+:::
+
+::: {.column width="50%"}
+
+![](figures/TreeSE.png){fig-alt="TreeSummarizedExperiment class" fig-align="center" width=100%}
+
+:::
+
+:::
+
+::: notes
+
+**What to say:** point at each line of the output and at its box in the diagram on the right: **dim gives features by samples, assays are the matrices, rowData names are the taxonomy columns, colData names are the sample metadata columns, rowTree is the phylogeny**. Expect dimensions of 19216 features by 26 samples as shown in the output. GlobalPatterns is a classical data set of samples from different environments.
+
+~2 min. IDEA OF THE SLIDE: two columns. Left, an R code chunk and its output; right, the TreeSE diagram again. The code is three lines: library(mia) loads the package, data("GlobalPatterns") loads an example data set that is shipped with mia, and typing GlobalPatterns prints the object. The printed summary has the class (TreeSummarizedExperiment), the dim (rows by columns), the assays, the names of rowData and colData columns, and the row tree and column tree information.
+
+**Teaching cue:** DEMO. The text is small, so in a large room run it live in RStudio and let students type along. **Transition:** the ecosystem built around this container.
+
+:::
+
+## MIcrobiome Analysis (mia)
+
+```{r}
+#| label: mia_stats
+#| eval: true
+
+df <- live_bioc_download_stats()
+df <- as.data.frame(df)
+df <- df[df[["Date"]] >= lubridate::floor_date(Sys.time(), "year"), ]
+df <- rowsum(df[, "Nb_of_downloads"], df$Package)
+pkgs <- live_bioc_pkg_list()
+df <- df[match(pkgs[["Package"]], rownames(df)), , drop = FALSE]
+df <- df[order(df[, 1], decreasing = TRUE), ,  drop = FALSE]
+perc <- paste0(round(which(rownames(df) == "mia") / nrow(df), 3)*100, "%")
+
+```
+
+- Microbiome data science ecosystem
+- Distributed through several R packages
+- mia package top `r if(exists("perc")) perc else "*ERROR*"` Bioconductor downloads
+
+![](figures/mia_logo.png){fig-alt="mia logo." fig-align="right" width=10%}
+
+::: notes
+
+**What to say:** **mia (MIcrobiome Analysis) is the core package of the ecosystem: it provides tools to import, manipulate, transform and analyse microbiome data stored in the TreeSE container**. The ecosystem is spread over several packages (next slide). The percentage in the third bullet is the position of mia in the download ranking this year, in other words mia is among the most downloaded x percent of all Bioconductor packages. Do not oversell it; it simply shows it is widely used.
+
+**Heads-up for the teacher:** if the statistics cannot be fetched the slide shows an ERROR placeholder instead of the number. **Transition:** mia is a family of packages.
+
+~1.5 min. IDEA OF THE SLIDE: introduces mia. A hidden code chunk (not shown) downloads Bioconductor download statistics, ranks all packages by downloads in the current year and finds the rank of mia. Visible: three bullets (microbiome data science ecosystem; distributed through several R packages; mia is in the top x percent of Bioconductor downloads, where x is computed at build time) and the mia logo.
+
+:::
+
+## Community-driven ecosystem of tools {.smaller}
+
+::: columns
+::: {.column width="70%"}
+
+- `r BiocStyle::Biocpkg("mia")` (Data analysis)
+- `r BiocStyle::Biocpkg("miaViz")` (Visualization)
+- `r BiocStyle::Biocpkg("miaSim")` (Simulation)
+- [miaTime](https://github.com/microbiome/miaTime) (Time series analysis)
+- `r BiocStyle::Biocpkg("miaDash")` (Graphical user interface)
+- `r BiocStyle::Biocpkg("iSEEtree")` (Interactive visualization)
+- [Expanded by independent developers](https://microbiome.github.io/OMA/docs/devel/pages/miaverse.html#sec-packages)
+
+:::
+
+::: {.column width="30%"}
+
+![](https://raw.githubusercontent.com/microbiome/mia/refs/heads/devel/man/figures/mia_logo.png){fig-alt="mia logo." width=20%}
+![](https://raw.githubusercontent.com/EBI-Metagenomics/MGnifyR/refs/heads/devel/man/figures/mgnifyr_logo.png){fig-alt="MGnifyR logo." width=20%}
+![](https://raw.githubusercontent.com/EBI-Metagenomics/HoloFoodR/refs/heads/devel/man/figures/holofoodr_logo.png){fig-alt="HoloFoodR logo." width=20%}
+![](https://raw.githubusercontent.com/Bioconductor/BiocStickers/refs/heads/devel/iSEE/iSEE.png){fig-alt="iSEE logo." width=20%}
+![](https://raw.githubusercontent.com/Bioconductor/BiocStickers/refs/heads/devel/MultiAssayExperiment/MultiAssayExperiment.png){fig-alt="MAE logo." width=20%}
+![](https://raw.githubusercontent.com/Bioconductor/BiocStickers/refs/heads/devel/SummarizedExperiment/SummarizedExperiment.png){fig-alt="SE logo." width=20%}
+![](https://raw.githubusercontent.com/Bioconductor/BiocStickers/refs/heads/devel/SingleCellExperiment/SingleCellExperiment.png){fig-alt="SCE logo." width=20%}
+![](https://raw.githubusercontent.com/Bioconductor/BiocStickers/refs/heads/devel/scater/scater.png){fig-alt="scater logo." width=20%}
+![](https://pbs.twimg.com/media/FDNU5KgWYAcnU8w.jpg){fig-alt="benchdamic logo." width=20%}
+![](https://netcomi.de/logo.png){fig-alt="netcomi logo." width=20%}
+![](https://raw.githubusercontent.com/statdivlab/radEmu/refs/heads/main/man/figures/logo.png){fig-alt="radEmu logo." width=20%}
+![](https://mikelove.github.io/assets/DESeq2.png){fig-alt="DESeq2 logo." width=20%}
+![](https://avatars.githubusercontent.com/u/18152373?s=280&v=4){fig-alt="Biobakery logo." width=20%}
+:::
+
+:::
+
+::: notes
+
+**What to say:** **the ecosystem is community driven: the core mia packages plus many independent tools that all understand the TreeSE container**. Mention what each of the mia family does in one phrase. The text is small, so do not read everything.
+
+**Likely question:** do I need to learn all of these? No; in this course we mainly use mia and miaViz, together with a few general tools (scater, ggplot2). **Transition:** why this setup helps.
+
+~2 min. IDEA OF THE SLIDE: a list of packages on the left and a wall of small logos on the right. The list: mia (data analysis), miaViz (visualisation), miaSim (simulation), miaTime (time series analysis), miaDash (graphical user interface), iSEEtree (interactive visualisation), and a link to packages by independent developers. The logos are other tools that work with the same container, for example MGnifyR, HoloFoodR, iSEE, MultiAssayExperiment, SummarizedExperiment, SingleCellExperiment, scater, benchdamic, NetCoMi, radEmu, DESeq2 and biobakery.
+
+:::
+
+## Advantages
+
+- Shared data container
+- Scalable & optimized for large datasets
+- Comprehensive documentation
+
+_Allows us to develop efficient microbiome data science workflows_
+
+::: notes
+
+**What to say:** summarise why we use this infrastructure: **one shared container means tools can be chained; the methods are optimised and scale to large data; and everything is documented (package vignettes and the OMA book)**. The italic sentence is the take-home message of the morning. Ask students to remember it when we do multiomics on Day 4.
+
+**Transition:** where to find all of this documented, the OMA book.
+
+~1 min. IDEA OF THE SLIDE: three advantages as bullets (shared data container; scalable and optimised for large datasets; comprehensive documentation) and an italic take-home sentence: this allows us to develop efficient microbiome data science workflows.
+
+:::
+
+## Orchestrating Microbiome Analysis with Bioconductor
+
+- Resources and tutorials for microbiome analysis
+- Community-built best practices
+- Open to contributions!
+
+::: {.callout-tip}
+## Go to the Orchestrating Microbiome Analysis (OMA) online  book
+
+[microbiome.github.io/OMA](https://microbiome.github.io/OMA/docs/devel/){preview-link="true"}
+:::
+
+::: notes
+
+**What to say:** **the OMA book is the main course material and the place where the exercises come from**; it is free, open source, versioned with the Bioconductor release, and anyone can contribute through GitHub. After the course students can continue to learn from it.
+
+~1.5 min. IDEA OF THE SLIDE: introduces the OMA book (Orchestrating Microbiome Analysis): three bullets (resources and tutorials for microbiome analysis; community-built best practices; open to contributions) and a green tip box with a link to the online book. The link opens as a preview overlay inside the slides.
+
+**Teaching cue:** open the link live and show the table of contents, the chapter numbers (the exercise slides refer to chapters by number) and an exercise box. Close the overlay with Escape. **Transition:** a block on reproducible reporting.
+
+:::
+
+# Reproducible reporting
+
+::: notes
+
+**What to say:** the next block (about 20 minutes including a demo and exercises) is about how to write analysis reports so that anyone, including yourself in a year, can re-run them. It prepares the way we will work for the rest of the course: all exercises are done in Quarto documents. **Transition:** why reproducible reporting.
+
+~15 s. IDEA OF THE SLIDE: a section divider for the block on reproducible reporting.
+
+:::
+
+## Reproducible reporting
+
+- To create human-readable reports
+- Transparency, reusability and reproducibility
+- Debugging
+
+::: notes
+
+**What to say:** **a reproducible report keeps the text, the code and the results in one document, so it can be re-run from raw data to figures**. Explain the three reasons: readers can follow what was done (human readable), others can check and reuse the analysis (transparency, reusability), and when something looks wrong you can find where it happened because every step is written down (debugging).
+
+~1.5 min. IDEA OF THE SLIDE: three bullets giving reasons for reproducible reporting: to create human-readable reports, transparency, reusability and reproducibility, and debugging.
+
+**Teaching cue:** ask who has tried to re-run an analysis a year later and failed. **Transition:** the idea behind it, literate programming.
+
+:::
+
+## Literate programming
+
+Programming paradigm introduced by Donald Knuth (1984) in which a computer program is given as an explanation of its logic in a natural language, embedded with code chunks, from which compilable source code can be generated.\
+(Adapted from *Wikipedia*)
+
+![](figures/Literate_Programming_book_cover.jpg){fig-alt="Cover of the book Literate Programming by Donald E. Knuth." width="100"}
+
+::: notes
+
+**What to say:** read the definition once and then paraphrase: **the document is written for humans first, and the code is embedded inside the explanation**. The computer extracts and runs the code, while the reader sees the story. This is what R Markdown and Quarto do for data analysis.
+
+**Pitfall:** the idea is old (1984), it is not new fashion. **Transition:** the practical tool we use, Quarto.
+
+~1.5 min. IDEA OF THE SLIDE: a definition of literate programming, adapted from Wikipedia: a programming paradigm introduced by Donald Knuth in 1984 where a program is given as an explanation of its logic in natural language, interspersed with code chunks from which compilable source code can be generated. On the right a small picture of the cover of Knuth's book Literate Programming.
+
+:::
+
+## Reproducible notebooks
+
+- We use [Quarto](https://quarto.org/docs/authoring/markdown-basics.html) for reproducible documentation.
+- Next generation development of Rmarkdown
+- Supported by RStudio
+
+::: notes
+
+**What to say:** **Quarto combines Markdown text, R code chunks and their output (tables, plots) in a single .qmd file and renders it to HTML, PDF or slides.** In fact these slides are made with Quarto. It is language independent (R, Python, Julia) and works well in RStudio.
+
+**Likely question:** can I still use Rmd? Yes, Quarto can render Rmd files too. **Transition:** show it live in the demo.
+
+~1.5 min. IDEA OF THE SLIDE: three bullets about the tool: we use Quarto (a link to its markdown basics) for reproducible documentation; it is the next generation of R Markdown; it is supported by RStudio.
+
+:::
+
+## Demonstration
+
+::: notes
+
+DEMO, ~8 min. IDEA OF THE SLIDE: an intentionally empty slide with the title Demonstration. It is the cue to leave the slides and switch to RStudio.
+
+**What to demonstrate:** open a prepared .qmd file. Show (1) the YAML header between the --- lines (title, author, output format), (2) a paragraph of Markdown text with a heading, (3) an R code chunk (the grey block starting with three backticks and {r}) with a chunk option, and (4) press Render and show the resulting HTML, pointing at how the code, output and text appear together. Optionally change a number in the code and re-render to show that the result updates.
+
+**Teaching cues:** prepare the file beforehand so nothing depends on live typing, and make the font large. Common pitfalls: running chunks one by one versus rendering the whole document, forgetting to load a library in the document, and relative file paths. **Next:** exercises.
+
+:::
+
+## Exercises
+
+From OMA online book, Chapter 1: Microbiome data science in Bioconductor
+
+[microbiome.github.io/OMA/docs/devel/pages/intro.html](https://microbiome.github.io/OMA/docs/devel/pages/intro.html)
+
+- Exercise 2
+- Exercise 3
+- Exercise 4
+
+::: notes
+
+**What to say:** students open the chapter in the OMA book, create a Quarto document and do exercises 2 to 4 in it, writing code and short explanations. This makes sure everybody's installation works and that they practise rendering a report.
+
+Exercise time, ~20-30 min. IDEA OF THE SLIDE: the task slide for the first practical session. It names the source (OMA book, chapter 1, Microbiome data science in Bioconductor), gives the link to the chapter, and lists Exercise 2, Exercise 3 and Exercise 4.
+
+**Teaching cues:** walk around and help with set-up problems (packages not installed, wrong working directory, rendering errors). Heads-up for the teacher: exercise 1 is not listed on the slide; check with the organisers whether it is intended to be skipped. The link was verified. After about 20 minutes ask a few students what was difficult and debrief briefly (~3 min) before moving on.
+
+:::
+
+# Data containers
+
+::: notes
+
+**What to say:** we saw the idea of the TreeSE container in the morning; now we work with it hands-on: inspect its parts, extract them and subset them. **Transition:** a demo.
+
+~15 s. IDEA OF THE SLIDE: a section divider for the data containers block.
+
+:::
+
+## Demonstration
+
+::: notes
+
+DEMO, ~10 min. IDEA OF THE SLIDE: an intentionally empty slide titled Demonstration; switch to RStudio.
+
+**What to demonstrate:** load an example data set (for example GlobalPatterns or another dataset from mia), print it and read the summary. Then extract the pieces: assay() or assays() for the abundance matrices, rowData() for the taxonomy, colData() for the sample metadata, rowTree() for the tree. Show how to add a new column to colData. Finally subset samples (columns) and features (rows) with square brackets, for example tse[, tse[["group_variable"]] == 'x'], and show that assays, rowData and colData all change together and stay aligned.
+
+**Key message:** **rows are features, columns are samples, and all parts are kept consistent after subsetting.** Common pitfall: mixing up rows and columns in the brackets. The content is in OMA chapters 3 (data containers) and 10 (subsetting).
+
+:::
+
+## Exercises
+
+From OMA online book, Chapter 3: Data containers
+
+- All exercises
+
+From OMA online book, Chapter 10:  Subsetting
+
+- All exercises
+
+::: notes
+
+**What to say:** work through both chapters in a Quarto document, in order. Chapter 3 trains looking inside the container, chapter 10 trains selecting samples and features.
+
+Exercise time, ~30-40 min. IDEA OF THE SLIDE: task slide for the second practical. It lists all exercises of OMA chapter 3 (Data containers) and all exercises of chapter 10 (Subsetting).
+
+**Teaching cues:** common problems are a package not installed, confusion about rows versus columns (rows are features, columns are samples) and forgetting to save the result of a subsetting into a new object. Walk around. **End of Day 1:** recap that the container holds everything together; tomorrow starts with preprocessing.
+
+:::
+
+# Day 2
+
+::: notes
+
+**What to say:** a short recap of Day 1: Bioconductor and mia, the TreeSE container (assays, rowData, colData, trees) and reproducible reports. Today: preprocessing (agglomeration, understanding data properties, transformation) and alpha diversity.
+
+~30 s. IDEA OF THE SLIDE: a section divider that opens the second day.
+
+**Teaching cue:** ask whether anyone had problems with yesterday's exercises and whether their set-up still works. **Transition:** preprocessing.
+
+:::
+
+# Preprocessing
+
+::: notes
+
+**What to say:** preprocessing prepares the data for the analysis. Three steps in this block: **agglomeration** (summarising taxa to a higher rank), understanding the **properties of microbiome data**, and **transformation**. **Transition:** agglomeration.
+
+~15 s. IDEA OF THE SLIDE: a section divider for the preprocessing block.
+
+:::
+
+## Agglomeration
+
+- Interested only in higher level of taxonomy ranks
+- Reduce noise
+
+--> Summarize rows to higher taxonomy rank
+
+::: notes
+
+**What to say:** the abundance table has one row per feature, often a very fine unit such as a species or a sequence variant. **Agglomeration sums the counts of all rows that belong to the same higher rank (e.g. all species within a genus), producing a smaller table with one row per genus.** Do it when the question is about genera or phyla, or when the finest level is too noisy or poorly resolved.
+
+**Pitfall and question:** what about taxa with unknown taxonomy at that rank? They need explicit handling, for example they are grouped into one NA group or removed; see the OMA chapter. Agglomeration also loses detail you cannot get back. **Transition:** demo.
+
+~2 min. IDEA OF THE SLIDE: two reasons for agglomeration (we are only interested in a higher level of the taxonomy; it reduces noise) and the operation itself: summarise rows to a higher taxonomy rank.
+
+:::
+
+## Demonstration
+
+::: notes
+
+DEMO, ~8 min. IDEA OF THE SLIDE: an intentionally empty slide titled Demonstration; switch to RStudio.
+
+**What to demonstrate:** load a data set, check the number of rows (features), call the agglomeration function of mia (agglomerateByRank) for a chosen rank such as Genus or Phylum, and compare the dimensions and the first rows before and after. Show that the number of features drops while the number of samples stays the same, and that the new rowData only has the ranks down to the chosen level. Optionally show agglomeration by prevalence (used later on Day 4).
+
+**Key message:** agglomerate once, store the result in a new object and keep the original. The content is in OMA chapter 11.
+
+:::
+
+## Exercises
+
+From OMA online book, Chapter 11: Agglomeration
+
+- 1.2, 1.3, 1.4, 1.5, 1.6
+
+::: notes
+
+**What to say:** students agglomerate data to different ranks and check the effect on the number of features. Walk around and help. Common problem: choosing a rank name that does not exist in rowData, so tell them to check colnames of rowData first.
+
+**Transition:** after the exercises we look at the properties of microbiome data that motivate the next steps.
+
+Exercise time, ~20 min. IDEA OF THE SLIDE: task slide listing OMA book chapter 11 (Agglomeration), exercises 1.2, 1.3, 1.4, 1.5 and 1.6.
+
+:::
+
+## Microbiome data {.smaller}
+
+**High variability**
+
+- Abundance of feature varies a lot from sample to sample
+
+**Zero-inflation**
+
+- Many taxa absent in most samples
+
+**Compositionality**
+
+- Only relative abundances observed
+- Total counts per sample are arbitrary
+
+::: notes
+
+**What to say:** these three properties explain why microbiome data cannot be analysed like ordinary data. **High variability:** counts of the same taxon can differ by orders of magnitude between samples. **Zero-inflation:** the table has many zeros, because many taxa are rare and sequencing depth is limited (zero may mean absent or just not detected). **Compositionality:** the sequencer gives a fixed total number of reads, so the total per sample is set by the instrument, not by biology; we only know proportions.
+
+**Likely question:** why so many zeros? Rare taxa plus limited sequencing depth. **Transition:** the compositionality is easiest to understand with an example.
+
+~2.5 min. IDEA OF THE SLIDE: three headings with one or two bullets each: high variability (abundance of a feature varies a lot from sample to sample), zero-inflation (many taxa are absent in most samples) and compositionality (only relative abundances are observed; total counts per sample are arbitrary).
+
+:::
+
+## Compositionality
+
+```{r}
+#| label: compositionality
+#| fig-alt: "Two stacked bar charts of three taxa in two samples: absolute counts, where taxon A triples, and relative abundance, where the other taxa appear to decrease."
+library(ggplot2)
+library(dplyr)
+library(tidyr)
+
+# Simulate absolute counts for 3 taxa across two samples
+df_absolute <- tibble(
+    Sample = c("Sample 1", "Sample 2"),
+    Taxon_A = c(50, 150),  # Tripled
+    Taxon_B = c(25, 25),   # Constant
+    Taxon_C = c(25, 25)    # Constant
+)
+
+# Add relative abundances (simulate sequencing)
+df_relative <- df_absolute %>%
+    mutate(across(starts_with("Taxon"), ~ .x / rowSums(across(starts_with("Taxon"))))) %>%
+    pivot_longer(cols = -Sample, names_to = "Taxon", values_to = "RelativeAbundance")
+
+# Pivot absolute too for comparison
+df_absolute_long <- df_absolute %>%
+    pivot_longer(cols = -Sample, names_to = "Taxon", values_to = "Count")
+
+# Plot 1: Absolute counts
+p1 <- ggplot(df_absolute_long, aes(x = Sample, y = Count, fill = Taxon)) +
+    geom_bar(stat = "identity", position = "stack") +
+    labs(title = "Absolute counts", y = "Read count") +
+    theme_minimal()
+
+# Plot 2: Relative abundances
+p2 <- ggplot(df_relative, aes(x = Sample, y = RelativeAbundance, fill = Taxon)) +
+    geom_bar(stat = "identity", position = "fill") +
+    labs(title = "Relative abundance", y = "Proportion") +
+    theme_minimal()
+
+library(patchwork)
+# Combine plots and keep only one legend
+p1 + p2 + plot_layout(guides = "collect") & theme(legend.position = "bottom")
+
+
+```
+
+::: notes
+
+**What to say:** **in reality only taxon A changed, but in relative data B and C appear to decrease. Because proportions sum to one, an increase in one taxon forces an apparent decrease in the others.** Therefore a change in relative abundance of a taxon cannot be interpreted on its own: it may reflect a change in that taxon or in the others. This is the compositionality problem, and it is why many analyses use special methods.
+
+~3 min. IDEA OF THE SLIDE: a simulated example with two stacked bar charts side by side, for two samples and three taxa (A, B, C, same colours in both). Left, absolute counts (y axis: read count): Sample 1 has 50 of A, 25 of B, 25 of C; in Sample 2 taxon A has tripled to 150 while B and C are still 25 each. Right, relative abundance (y axis: proportion, each bar sums to 1): taxon A makes up 50 percent in Sample 1 and 75 percent in Sample 2, while B and C seem to drop from 25 percent to 12.5 percent each.
+
+**Teaching cue:** ask students to say, before revealing, what happens to B and C on the right. **Likely question:** can we get absolute abundances? Only with extra measurements such as total microbial load (qPCR, flow cytometry). **Transition:** a paper that discusses this.
+
+:::
+
+##
+
+```{r}
+#| label: compositionality-2
+#| fig-alt: "Screenshot of the abstract of a Frontiers in Microbiology article on compositional microbiome data."
+#| fig-width: 15
+#| fig-height: 15
+
+live_screenshot("https://www.frontiersin.org/journals/microbiology/articles/10.3389/fmicb.2017.02224/full", name = "frontiersin-org-journals-microbiology-articles-10-3389-fmicb-4946cd", cliprect = c(0, 480, 1100, 520))
+```
+
+::: notes
+
+**What to say:** this is a **reference for further reading** (Gloor et al. 2017, Microbiome Datasets Are Compositional: And This Is Not Optional). Do not read it aloud. Its message is the same as the previous slide: ignoring compositionality can lead to wrong conclusions.
+
+**Heads-up for the teacher:** the screenshot is taken live; it may show a cookie banner or a floating toolbar overlapping the text, as in the last build. If so skip quickly. **Transition:** how we deal with these properties: transformations.
+
+~1 min. IDEA OF THE SLIDE: a screenshot of the abstract of a paper in Frontiers in Microbiology (2017) about the compositional nature of microbiome data, with the author affiliations, article metrics and a part of the abstract visible. The abstract says that sequencing data are compositions because the total is imposed by the instrument, that many investigators are unaware of the consequences, and that the compositional nature should be taken into account in all stages of analysis.
+
+:::
+
+## Transformation
+
+- Mitigate biases
+- Make comparable
+- Meet assumptions of statistical test
+
+::: notes
+
+**What to say:** **a transformation changes the scale of the abundances so that the data behave better in downstream methods.** Examples to mention briefly: relative abundance (divide by the sample total, removes differences in sequencing depth), log transformation (reduces the skew of the data), and the centered log-ratio, CLR (handles compositionality); CLR is covered in detail on Day 4. The choice depends on the method used next.
+
+**Pitfall:** zeros break log transformations, hence a pseudocount is added (explained later). **Transition:** demo.
+
+~1.5 min. IDEA OF THE SLIDE: three goals of data transformations as bullets: mitigate biases, make samples comparable, meet the assumptions of statistical tests.
+
+:::
+
+## Demonstration
+
+::: notes
+
+DEMO, ~10 min. IDEA OF THE SLIDE: an intentionally empty slide titled Demonstration; switch to RStudio.
+
+**What to demonstrate:** with mia, run transformAssay on a TreeSE for several methods (for example relabundance, log10 or clr with a pseudocount, and optionally rclr). Show that each call stores a new assay with a new name, list them with assayNames, and compare the numbers or a histogram of one sample across the assays. Point out that the original counts stay in place.
+
+**Key message:** transformations are added as extra assays, so you can always go back, and the analysis step later chooses which assay to use (assay.type argument). The content is in OMA chapter 12.
+
+:::
+
+# Diversity
+
+::: notes
+
+**What to say:** diversity analysis summarises a community in one number or compares communities. Today we look at diversity within a sample (alpha diversity); diversity between samples (beta diversity) comes on Day 3. **Transition:** alpha diversity.
+
+~15 s. IDEA OF THE SLIDE: a section divider for diversity.
+
+:::
+
+## Alpha diversity
+
+- Diversity within a sample
+- Richness vs evenness
+
+::: notes
+
+**What to say:** **richness is the number of different taxa in the sample; evenness is how equally the abundances are distributed between those taxa.** A sample with ten taxa where one has 99 percent of the reads is rich but uneven. Different alpha diversity indices weigh the two ingredients differently: observed richness only counts taxa, Shannon index mixes richness and evenness, Gini-Simpson focuses more on dominant taxa, and Faith's phylogenetic diversity uses the tree.
+
+~1.5 min. IDEA OF THE SLIDE: a definition and two ingredients: alpha diversity is the diversity within a single sample, and it combines richness and evenness.
+
+**Teaching cue:** next slide gives a picture. **Pitfall:** diversity values depend on sequencing depth, so compare samples with similar depth or rarefy/transform as appropriate.
+
+:::
+
+##
+
+```{r}
+#| label: alpha-diversity
+#| fig-alt: "Three circles with coloured dots illustrating samples with high or low richness and high or low evenness."
+library(ggplot2)
+library(dplyr)
+library(ggforce)
+
+set.seed(42)
+
+# Helper to generate random points in circle
+random_in_circle <- function(n, radius = 1) {
+  theta <- runif(n, 0, 2 * pi)
+  r <- radius * sqrt(runif(n))
+  data.frame(
+    x = r * cos(theta),
+    y = r * sin(theta)
+  )
+}
+
+# Define 3 consistent colors
+colors <- c("#1b9e77", "#d95f02", "#7570b3", "black")
+
+# Panel 1: High richness (3 species), low evenness (dominance by species 1)
+df1 <- random_in_circle(10) |>
+  mutate(
+    species = factor(c(rep(1, 7), rep(2, 1), rep(3, 1), rep(4, 1))),
+    Sample = "High richness,\nlow evenness"
+  )
+
+# Panel 2: Low richness (1 species), high evenness (even use, but only 1 type)
+df2 <- random_in_circle(6) |>
+  mutate(
+    species = factor(c(rep(1, 3), rep(2, 3))),
+    Sample = "Low richness,\nhigh evenness"
+  )
+
+# Panel 3
+df3 <- random_in_circle(8) |>
+  mutate(
+    species = factor(c(rep(1, 2), rep(2, 2), rep(3, 2), rep(4, 2))),
+    Sample = "High richness,\nhigh evenness"
+  )
+
+# Combine
+df <- bind_rows(df1, df2, df3)
+
+# Plot
+ggplot(df, aes(x = x, y = y)) +
+  geom_circle(aes(x0 = 0, y0 = 0, r = 1.1), 
+              inherit.aes = FALSE, color = "gray60", linetype = "dashed") +
+  geom_point(aes(fill = species), shape = 21, color = "black", size = 10, alpha = 0.9) +
+  scale_fill_manual(values = colors) +
+  facet_wrap(~Sample, nrow = 1) +
+  coord_fixed(xlim = c(-1.3, 1.3), ylim = c(-1.3, 1.3)) +
+  theme_void(base_size = 14) +
+  theme(
+    legend.position = "none",
+    strip.text = element_text(face = "bold", size = 13),
+    plot.title = element_text(hjust = 0.5, face = "bold", size = 16)
+  )
+```
+
+::: notes
+
+**What to say:** read the panel titles out. **Richness and evenness are different things**: panels 1 and 2 have the same number of species but panel 2 is dominated by one species; panel 3 has few species but they are perfectly balanced. A single diversity index can mix these effects, so it helps to know what each index emphasises.
+
+~2 min. IDEA OF THE SLIDE: three simulated samples, each drawn as a dashed circle with coloured dots; each dot is an individual and each colour (green, orange, purple, black) is a species. The panels are ordered alphabetically by title (not in a logical order): first High richness, high evenness (8 dots, four species with two dots each); second High richness, low evenness (10 dots, four species but green dominates with 7 dots and the other three have one each); third Low richness, high evenness (6 dots, only two species, three dots each).
+
+**Teaching cue:** ask students which sample has most species and which is the most even before revealing the titles. Heads-up for the teacher: the code comments describe the low richness panel as having one species, but the figure shows two species, trust the figure.
+
+:::
+
+##
+
+```{r}
+#| label: alpha-diversity-2
+#| fig-alt: "Screenshot of the abstract of an article on the microbiota-gut-brain axis in mental health and medication response."
+#| fig-width: 15
+#| fig-height: 15
+
+live_screenshot("https://pmc.ncbi.nlm.nih.gov/articles/PMC7968621/", name = "pmc-ncbi-nlm-nih-gov-articles-pmc7968621-aeae40", cliprect = c(0, 500, 1100, 800))
+```
+
+::: notes
+
+**What to say:** it is an **example application that fits the brain and behaviour theme of the course**: microbiome alpha diversity is studied in connection with mental health and drug treatment. The abstract mentions that the dosage of antipsychotic drugs was negatively correlated with alpha diversity in patients. Do not over-interpret it; it only illustrates why the alpha diversity is measured and compared between groups.
+
+**Transition:** now we learn to compute it in a demo.
+
+~1 min. IDEA OF THE SLIDE: a screenshot from PubMed Central of the abstract of a 2021 paper in the International Journal of Neuropsychopharmacology: The Microbiota-Gut-Brain Axis in Mental Health and Medication Response: Parsing Directionality and Causality. Only the title, the author line and the first lines of the abstract are visible.
+
+:::
+
+## Demonstration
+
+::: notes
+
+DEMO, ~10 min. IDEA OF THE SLIDE: an intentionally empty slide titled Demonstration; switch to RStudio.
+
+**What to demonstrate:** with mia, estimate alpha diversity indices for a TreeSE (addAlpha, which stores the indices in colData), for example observed richness and Shannon. Then plot the indices by a grouping variable (for example with miaViz or ggplot2 boxplots) and optionally add a test of the group difference. Show that the new columns appear in colData, so they can be used like any other sample metadata.
+
+**Key message:** alpha diversity gives one number per sample, which can then be compared between groups; mention the richness versus evenness distinction when comparing indices. The content is in OMA chapter 14.
+
+:::
+
+## Exercises
+
+From OMA online book, Chapter 12: Transformation
+
+- 1.2, 1.3, 1.4, 1.5, 1.6
+
+From OMA online book, Chapter 14: Alpha diversity
+
+- 1.2, 1.3, 1.4, 1.9, 1.10
+
+From OMA online book, Chapter 13: Community composition
+
+- 1.2, 1.3, 1.4, 1.5
+
+::: notes
+
+**What to say:** the sets practise the three themes of the day: transforming data, estimating alpha diversity, and looking at the composition of a community (relative abundance bar plots).
+
+Exercise time, ~40 min. IDEA OF THE SLIDE: task slide listing three sets of exercises: OMA chapter 12 Transformation (1.2, 1.3, 1.4, 1.5, 1.6), chapter 14 Alpha diversity (1.2, 1.3, 1.4, 1.9, 1.10) and chapter 13 Community composition (1.2, 1.3, 1.4, 1.5).
+
+**Teaching cues:** the order on the slide is chapters 12, 14, 13; students can follow it. If time is short, prioritise alpha diversity. Walk around. **End of Day 2:** recap preprocessing (agglomeration, data properties, transformation) and alpha diversity; tomorrow is beta diversity.
+
+:::
+
+# Day 3
+
+::: notes
+
+**What to say:** a short recap of Day 2 (agglomeration, data properties, transformations, alpha diversity). Today: beta diversity and ordination in the morning, then differential abundance analysis.
+
+~30 s. IDEA OF THE SLIDE: a section divider that opens the third day.
+
+**Teaching cue:** ask whether anyone has open questions from yesterday's exercises. **Transition:** beta diversity.
+
+:::
+
+# Beta diversity
+
+::: notes
+
+**What to say:** alpha diversity described one sample; beta diversity compares samples with each other. **Transition:** definition.
+
+~15 s. IDEA OF THE SLIDE: a section divider for beta diversity.
+
+:::
+
+## Beta diversity
+
+- Similarity between samples
+- Dissimilarity/distance between samples, clustering, ordination...
+
+::: notes
+
+**What to say:** **beta diversity quantifies how different two communities are**. For every pair of samples we compute a dissimilarity (for example Bray-Curtis, Jaccard, UniFrac or the Aitchison distance), which gives a sample by sample distance matrix. That matrix can then be used for clustering, for statistical testing (PERMANOVA) and for ordination.
+
+**Pitfall:** the choice of the dissimilarity matters, because different measures emphasise different aspects (presence/absence versus abundance, phylogeny, compositionality). **Transition:** ordination, which makes the distance matrix visible.
+
+~1.5 min. IDEA OF THE SLIDE: two bullets: beta diversity is the similarity between samples; it is expressed as dissimilarity or distance between samples and leads to clustering, ordination and so on.
+
+:::
+
+## Ordination {.smaller}
+
+- Simplify and visualize high-dimensional data
+- Projects data into lower dimensional latent space
+
+```{r}
+#| label: ordination
+# Load required libraries
+library(ggplot2)
+
+set.seed(42)
+n_samples <- 50
+
+# Cluster 1: diagonal in X-Y-Z space
+cluster1 <- data.frame(
+  Taxon_X = rnorm(n_samples, mean = 2, sd = 0.5),
+  Taxon_Y = rnorm(n_samples, mean = 2, sd = 0.5),
+  Taxon_Z = rnorm(n_samples, mean = 2, sd = 0.5),
+  Cluster = "A"
+)
+
+# Cluster 2: diagonal in opposite direction
+cluster2 <- data.frame(
+  Taxon_X = rnorm(n_samples, mean = -2, sd = 1),
+  Taxon_Y = rnorm(n_samples, mean = -2, sd = 2),
+  Taxon_Z = rnorm(n_samples, mean = -2, sd = 2),
+  Cluster = "B"
+)
+
+# Cluster 3: orthogonal diagonal
+cluster3 <- data.frame(
+  Taxon_X = rnorm(n_samples, mean = 2, sd = 1),
+  Taxon_Y = rnorm(n_samples, mean = -2, sd = 2),
+  Taxon_Z = rnorm(n_samples, mean = 2, sd = 1),
+  Cluster = "C"
+)
+
+# Combine
+df <- rbind(cluster1, cluster2, cluster3)
+# install.packages("plotly") if needed
+library(plotly)
+
+# Use the previous df with a "Cluster" column
+plot_ly(
+  df,
+  x = ~Taxon_X,
+  y = ~Taxon_Y,
+  z = ~Taxon_Z,
+  color = ~Cluster,  # <-- this determines color
+  colors = c("A" = "steelblue", "B" = "forestgreen", "C" = "orange"),
+  type = "scatter3d",
+  mode = "markers",
+  marker = list(size = 4),
+  height = 380
+) |> config(displayModeBar = FALSE)
+```
+
+
+::: notes
+
+**What to say:** a microbiome table has hundreds or thousands of dimensions (one per taxon), and we cannot look at them directly. **Ordination finds a few new axes, a lower dimensional space, in which the main structure of the data is preserved, so we can draw it as a 2D plot.** The 3D example is the toy version: rotate it with the mouse to show that from some angles the clusters overlap and from other angles they separate. Ordination looks for a good viewing angle.
+
+~3 min. IDEA OF THE SLIDE: two bullets (ordination simplifies and visualises high-dimensional data; it projects the data into a lower dimensional latent space) and an interactive 3D scatter plot. The plot shows simulated samples in three dimensions (axes Taxon_X, Taxon_Y, Taxon_Z) as coloured points in three clusters: A (blue), B (green) and C (orange). The plot can be rotated with the mouse.
+
+**Teaching cue:** demo the rotation live. **Pitfall:** distances in the ordination plot are only approximate; some information is lost. **Transition:** the shadow analogy.
+
+:::
+
+##
+
+![](figures/hand_shadow.webp){fig-align="center" width="330"}
+
+::: notes
+
+**What to say:** **an ordination is like a shadow: a 2D picture of a 3D object.** The shadow loses information (you cannot see the fingernails) but keeps the main shape. If you turn the hand or move the lamp the shadow changes, just like a different ordination method (or a different distance) gives a different view of the same data. A good method chooses the direction that preserves the most information.
+
+~1 min. IDEA OF THE SLIDE: a drawing of a hand held under a lamp that casts the hand's shadow on a surface.
+
+**Teaching cue:** keep it short; students remember this picture. **Transition:** the methods.
+
+:::
+
+## Ordination methods
+
+::: columns
+::: {.column width="42%"}
+
+- PCA, PCoA/MDS, RDA, ...
+- Euclidean vs non-Euclidean
+- Unsupervised vs supervised
+
+:::
+
+::: {.column width="58%"}
+
+```{r}
+#| fig-width: 6
+#| fig-height: 4
+#| label: ordination-methods
+#| fig-alt: "Scatter plot of two sample points A and B with a right triangle showing their Euclidean distance of 5.66."
+library(ggplot2)
+
+# Define two points
+A <- c(x = 2, y = 3)
+B <- c(x = 6, y = 7)
+
+# Data frame of points
+points_df <- data.frame(
+  Sample = c("A", "B"),
+  x = c(A["x"], B["x"]),
+  y = c(A["y"], B["y"])
+)
+
+# Data for triangle lines (legs)
+triangle_df <- data.frame(
+  x = c(A["x"], A["x"], B["x"]),
+  y = c(A["y"], B["y"], B["y"])
+)
+
+# Compute distance
+dx <- B["x"] - A["x"]
+dy <- B["y"] - A["y"]
+euclid <- sqrt(dx^2 + dy^2)
+
+# Plot
+ggplot() +
+  # Points
+  geom_point(data = points_df, aes(x = x, y = y), size = 5, color = "black") +
+  geom_text(data = points_df, aes(x = x, y = y, label = Sample),
+            vjust = -1.2, size = 6) +
+
+  # Triangle lines
+  geom_path(data = triangle_df, aes(x = x, y = y), color = "gray50", linetype = "dashed") +
+
+  # Hypotenuse (Euclidean distance)
+  geom_segment(aes(x = A["x"], y = A["y"],
+                   xend = B["x"], yend = B["y"]),
+               color = "blue", size = 1.2,
+               arrow = arrow(length = unit(0.2, "cm"))) +
+
+  # Distance labels
+  annotate("text", x = (A["x"] + B["x"])/2 - 0.3, y = (A["y"] + B["y"])/2 + 0.4,
+           label = paste0("√(", dx, "^2 + ", dy, "^2) = ", round(euclid, 2)),
+           color = "blue", fontface = "italic", size = 5) +
+  annotate("text", x = A["x"] + dx/2, y = A["y"] - 0.5,
+           label = paste("Δx =", dx), size = 5) +
+  annotate("text", x = A["x"] - 0.7, y = A["y"] + dy/2,
+           label = paste("Δy =", dy), size = 5) +
+
+  coord_fixed() +
+  xlim(1, 7.5) + ylim(2, 8) +
+  labs(
+       x = "",
+       y = "") +
+  theme_minimal(base_size = 14)
+
+```
+
+:::
+:::
+
+::: notes
+
+**What to say:** **Euclidean distance is the straight line distance, the hypotenuse of the triangle.** PCA works with this distance directly. Non-Euclidean dissimilarities (Bray-Curtis, UniFrac, ...) are used by PCoA. Unsupervised methods look only at the data structure (PCA, PCoA); supervised methods (RDA) use sample metadata to find the structure explained by chosen variables.
+
+**Likely question:** which method should I use? It depends on which distance makes sense for the data and whether you want to include covariates. **Transition:** the three methods one at a time.
+
+~2 min. IDEA OF THE SLIDE: three bullets (PCA, PCoA/MDS, RDA; Euclidean versus non-Euclidean; unsupervised versus supervised) and a small plot illustrating Euclidean distance. In the plot two points, A at (2, 3) and B at (6, 7), are joined by a blue arrow; dashed lines complete a right triangle with legs delta x = 4 and delta y = 4, and the label shows the Pythagorean calculation, square root of (4 squared plus 4 squared) = 5.66.
+
+:::
+
+## Principal component analysis (PCA)
+
+::: columns
+::: {.column width="42%"}
+
+- Unsupervised ordination method
+- Euclidean distance
+- Aitchison distance: CLR + Euclidean distance
+
+:::
+
+::: {.column width="58%"}
+
+```{r}
+#| fig-width: 6
+#| fig-height: 4
+#| label: principal-component-analysis-pca
+#| fig-alt: "PCA scatter plot of samples, PC1 versus PC2, coloured by patient status (ADHD or control)."
+
+library(mia)
+data("Tengeler2020")
+tse <- Tengeler2020
+# Transform data
+tse <- transformAssay(tse, method = "clr", pseudocount = 1L)
+
+library(scater)
+
+tse <- runPCA(
+    tse,
+    assay.type = "clr"
+)
+
+plotReducedDim(tse, "PCA", colour_by = "patient_status")
+```
+
+:::
+:::
+
+::: notes
+
+**What to say:** **PCA on CLR-transformed data is PCA with the Aitchison distance, a compositionally aware approach.** The groups separate clearly, which suggests the community differs between the patient groups. The plot is small; run the code live if you can. **Transition:** PCoA.
+
+~2 min. IDEA OF THE SLIDE: three bullets (PCA is unsupervised; it uses Euclidean distance; Aitchison distance equals CLR plus Euclidean distance) and a PCA scatter plot. The code loads the Tengeler2020 example data from mia (samples labelled ADHD or Control), applies a CLR transformation with transformAssay (pseudocount of 1 to avoid log of zero), runs runPCA from scater on the clr assay, and plots the first two components with plotReducedDim, coloured by patient_status.
+
+**How to read the plot:** each point is a sample; the x axis is PC1 (32 percent of the variance) and the y axis is PC2 (22 percent), the percentages are shown in the axis labels. In this plot ADHD samples (blue) are on the left, with negative PC1 values, and the control samples (orange) on the right; the controls form two subgroups, one higher and one lower on PC2 (the slide does not say why, possibly another variable such as cohort).
+
+:::
+
+## Principal coordinate analysis (PCoA)
+
+::: columns
+::: {.column width="42%"}
+
+- Multidimensional scaling (MDS)
+- Unsupervised ordination method
+- Any dissimilarity metric (e.g., Bray-Curtis dissimilarity)
+
+:::
+
+::: {.column width="58%"}
+
+```{r}
+#| fig-width: 6
+#| fig-height: 4
+#| label: principal-coordinate-analysis-pc
+#| fig-alt: "PCoA scatter plot of samples, MDS 1 versus MDS 2, coloured by patient status (ADHD or control)."
+
+library(mia)
+data("Tengeler2020")
+tse <- Tengeler2020
+
+library(scater)
+
+tse <- addMDS(
+    tse,
+    method = "unifrac"
+)
+
+plotReducedDim(tse, "MDS", colour_by = "patient_status")
+```
+
+:::
+:::
+
+::: notes
+
+**What to say:** **PCoA takes a distance matrix as input, so any dissimilarity can be used, and it places samples so that distances in the plot approximate the given dissimilarities.** Heads-up for the teacher: the bullet names Bray-Curtis as the example but the code uses UniFrac, which takes the phylogenetic tree into account; this is intentional as an example of a non-Euclidean, phylogeny-aware metric. **Transition:** RDA.
+
+~2 min. IDEA OF THE SLIDE: three bullets (PCoA is also called multidimensional scaling, MDS; unsupervised; accepts any dissimilarity metric, for example Bray-Curtis) and a scatter plot. The code uses the same Tengeler2020 data, computes the MDS with addMDS using the UniFrac distance, and plots it with plotReducedDim coloured by patient_status.
+
+**How to read the plot:** each point is a sample; the axes are MDS 1 and MDS 2. ADHD samples (blue) are on the right of the plot (positive MDS 1) and controls (orange) on the left (negative MDS 1), so the groups are clearly separated; the controls again fall into two subgroups along MDS 2.
+
+:::
+
+## Redundancy analysis (RDA)
+
+::: columns
+::: {.column width="42%"}
+
+- Supervised ordination method
+- Find variance explained by sample metadata
+
+:::
+
+::: {.column width="58%"}
+
+```{r}
+#| fig-width: 6
+#| fig-height: 4
+#| label: redundancy-analysis-rda
+#| fig-alt: "RDA ordination plot (dbRDA1 versus dbRDA2) of samples with arrows for the cohort and patient status variables."
+
+library(mia)
+data("Tengeler2020")
+tse <- Tengeler2020
+
+tse <- transformAssay(tse, method = "relabundance")
+
+tse <- addRDA(
+    tse,
+    formula = . ~ cohort + patient_status,
+    assay.type = "relabundance",
+    method = "bray"
+)
+
+library(miaViz)
+library(ggplot2)
+# Widen the x axis so that the long arrow labels fit inside the plot
+plotRDA(tse, "RDA", colour_by = "patient_status") +
+    scale_x_continuous(expand = expansion(mult = 0.5))
+```
+
+:::
+:::
+
+::: notes
+
+**What to say:** **RDA is supervised: it asks how much of the variation in community composition is explained by the metadata variables you specify, and tests it with permutations.** Heads-up for the teacher: the arrow labels are truncated and overlap in the small figure, so explain it orally; the points are not coloured by patient status although the code asks for it.
+
+**Likely question:** how is it different from PERMANOVA? Both test the effect of metadata on composition; RDA additionally gives an ordination and a model per variable. **Transition:** demo.
+
+~2 min. IDEA OF THE SLIDE: two bullets (RDA is supervised; it finds the variance explained by sample metadata) and an ordination plot. The code computes relative abundances, runs addRDA with the formula . ~ cohort + patient_status on the relabundance assay with the Bray-Curtis dissimilarity (so it is a distance-based RDA, which is why the axes are called dbRDA1 and dbRDA2), and plots it with plotRDA from miaViz.
+
+**How to read the plot:** points are samples (they appear grey here), the arrows are the explanatory variables from the formula: two for cohort (levels 2 and 3) and one for patient status (control); each arrow label gives the variance explained and a permutation P value (P = .001 in the labels that can be read). The arrow direction shows which samples are associated with that level.
+
+:::
+
+## Demonstration
+
+::: notes
+
+DEMO, ~15 min. IDEA OF THE SLIDE: an intentionally empty slide titled Demonstration; switch to RStudio.
+
+**What to demonstrate:** on one data set run (1) PCA on CLR-transformed data, (2) PCoA with Bray-Curtis (and optionally UniFrac), and (3) RDA with a formula such as . ~ variable1 + variable2. Plot each with colours by a metadata variable and compare. Show how to read the percent of variance on the axes and how to extract the coordinates (reducedDim). Point out that all results are stored in the TreeSE, so they can be reused for plotting.
+
+**Key message:** **the same data can look different under different methods and distances; choose the method on the basis of the question and the data.** Content in OMA chapter 15.
+
+:::
+
+## Exercises
+
+From OMA online book, Chapter 15: Community similarity
+
+- Exercise 1
+
+::: notes
+
+**What to say:** students start with exercise 1: compute a dissimilarity or an ordination and plot it. Plan about 15 minutes per exercise; the next two slides reveal exercises 2 and 3 one by one so students do not rush ahead. Walk around and help.
+
+Exercise time (part 1 of 3, the list grows over the next two slides). IDEA OF THE SLIDE: task slide for OMA chapter 15 (Community similarity) with Exercise 1 listed.
+
+:::
+
+## Exercises
+
+From OMA online book, Chapter 15: Community similarity
+
+- Exercise 1
+- Exercise 2
+
+::: notes
+
+**What to say:** exercise 2 is now open for those who have finished exercise 1. Check progress, help those who are stuck (typical problems: wrong assay name, forgetting to transform data, wrong argument for the distance).
+
+Exercise time (part 2 of 3). IDEA OF THE SLIDE: the same task slide with Exercise 2 added to the list.
+
+:::
+
+## Exercises
+
+From OMA online book, Chapter 15: Community similarity
+
+- Exercise 1
+- Exercise 2
+- Exercise 3
+
+::: notes
+
+**What to say:** allow about 15 minutes for exercise 3. Then take a short break, and move on to differential abundance.
+
+Exercise time (part 3 of 3). IDEA OF THE SLIDE: the same task slide with Exercise 3 added, so it lists exercises 1, 2 and 3 of OMA chapter 15.
+
+:::
+
+# Differential abundance analysis (DAA)
+
+::: notes
+
+**What to say:** after asking how samples differ overall (beta diversity), we ask which taxa differ between groups. **Transition:** definition.
+
+~15 s. IDEA OF THE SLIDE: a section divider for differential abundance analysis (DAA).
+
+:::
+
+## Differential abundance analysis (DAA)
+
+- Identify taxa whose abundance differs between groups
+- Classical statistical tests
+- Methods dedicated for microbiome data
+
+::: notes
+
+**What to say:** **DAA asks, for each taxon, whether its abundance differs between groups (for example ADHD versus control), and tests it.** Because there are hundreds of taxa, results must be corrected for multiple testing. You can use classical tests (t-test, Wilcoxon) or methods designed for microbiome data (for example DESeq2-style count models, ANCOM-BC, MaAsLin). It is a hard problem because of the properties we saw on Day 2: zeros, high variability and compositionality, and different methods can give different answers.
+
+**Transition:** a recent benchmark that gives practical guidance.
+
+~2 min. IDEA OF THE SLIDE: the aim of DAA and the toolbox: identify taxa whose abundance differs between groups; classical statistical tests; methods dedicated to microbiome data.
+
+:::
+
+## Elementary methods provide more replicable results in microbial differential abundance analysis
+
+- Relative abundances with a Wilcoxon test
+- Log-transformed relative abundances with a t-test
+- Presence/absence of taxa with logistic regression
+
+[Pelto et al. 2025](https://academic.oup.com/bib/article/26/2/bbaf130/8093585){preview-link="true"}
+
+::: notes
+
+**What to say:** the take-home message: **simple, elementary methods gave more replicable results across data sets than many specialised methods.** Replicable means that the findings on one data set are found again on another. Do not claim more than the slide says, for example the paper does not say that specialised methods are useless. The next slides explain each of the three methods.
+
+**Heads-up for the teacher:** the publisher site may block the preview overlay; if so open it in a new tab. **Transition:** the first ingredient, relative abundance.
+
+~2 min. IDEA OF THE SLIDE: the title is the title of the paper by Pelto et al. 2025 (Briefings in Bioinformatics); three bullets list the simple methods it found to be replicable: relative abundances with a Wilcoxon test; log-transformed relative abundances with a t-test; presence/absence of taxa with logistic regression. A link to the paper opens as a preview.
+
+:::
+
+## Relative abundance
+
+$$
+\text{X}_{ij} = \frac{\text{Count}_{ij}}{\sum_{k=1}^m \text{Count}_{ik}}
+$$
+
+*where*
+
+* $i$ indexes the sample,
+* $j$ indexes the taxon,
+* $m$ is the total number of taxa.
+
+::: notes
+
+**What to say:** **relative abundance is the count of taxon j in sample i divided by the total count of all m taxa in the same sample**, so the values in each sample sum to 1 (or 100 percent). It removes the differences in sequencing depth between samples. Keep the maths light and read the formula in words.
+
+**Pitfall:** relative abundance does not solve the compositionality problem; the next slide recalls why. **Transition:** the effect.
+
+~1.5 min. IDEA OF THE SLIDE: the formula for relative abundance, X_ij = Count_ij divided by the sum over k = 1..m of Count_ik, with the legend: i indexes the sample, j indexes the taxon, m is the total number of taxa.
+
+:::
+
+##
+
+```{r}
+#| label: relative-abundance
+#| fig-alt: "Two stacked bar charts of three taxa in two samples: absolute counts and relative abundance."
+library(ggplot2)
+library(dplyr)
+library(tidyr)
+
+# Simulate absolute counts for 3 taxa across two samples
+df_absolute <- tibble(
+    Sample = c("Sample 1", "Sample 2"),
+    Taxon_A = c(50, 150),  # Tripled
+    Taxon_B = c(25, 25),   # Constant
+    Taxon_C = c(25, 25)    # Constant
+)
+
+# Add relative abundances (simulate sequencing)
+df_relative <- df_absolute %>%
+    mutate(across(starts_with("Taxon"), ~ .x / rowSums(across(starts_with("Taxon"))))) %>%
+    pivot_longer(cols = -Sample, names_to = "Taxon", values_to = "RelativeAbundance")
+
+# Pivot absolute too for comparison
+df_absolute_long <- df_absolute %>%
+    pivot_longer(cols = -Sample, names_to = "Taxon", values_to = "Count")
+
+# Plot 1: Absolute counts
+p1 <- ggplot(df_absolute_long, aes(x = Sample, y = Count, fill = Taxon)) +
+    geom_bar(stat = "identity", position = "stack") +
+    labs(title = "Absolute counts", y = "Read count") +
+    theme_minimal()
+
+# Plot 2: Relative abundances
+p2 <- ggplot(df_relative, aes(x = Sample, y = RelativeAbundance, fill = Taxon)) +
+    geom_bar(stat = "identity", position = "fill") +
+    labs(title = "Relative abundance", y = "Proportion") +
+    theme_minimal()
+
+library(patchwork)
+# Combine plots and keep only one legend
+p1 + p2 + plot_layout(guides = "collect") & theme(legend.position = "bottom")
+```
+
+::: notes
+
+**What to say:** a reminder: **in the relative scale only taxon A really changes, but B and C look lower because of the sum-to-one constraint.** So when we test relative abundances we are testing proportions, and the interpretation is relative to the other taxa. **Transition:** the next transformation, the log.
+
+~1 min. IDEA OF THE SLIDE: the same simulated figure as on the Compositionality slide: two stacked bar charts for Sample 1 and Sample 2 with three taxa. Left, absolute counts (taxon A 50 then 150, B and C 25 each); right, relative abundances (proportions that sum to 1 per sample).
+
+:::
+
+## Log-transformed relative abundance
+
+$$
+\text{X}_{ij} = \log \left( \text{Relative abundance}_{ij} + \epsilon \right)
+$$
+
+*where*
+
+* $\epsilon$ is a small pseudocount to avoid $\log(0)$.
+
+::: notes
+
+**What to say:** take the relative abundance, add a small constant (pseudocount) and take the logarithm. **The pseudocount is needed because many values are zero and the logarithm of zero is not defined.** The log scale turns multiplicative differences into additive ones and reduces the effect of a few very abundant taxa.
+
+**Pitfall:** the size of the pseudocount influences the result, especially for rare taxa, so it should be chosen and reported with care. **Transition:** why does the log help?
+
+~1.5 min. IDEA OF THE SLIDE: the formula X_ij = log(relative abundance_ij + epsilon), where epsilon is a small pseudocount that avoids log(0).
+
+:::
+
+##
+
+```{r}
+#| label: log-transformed-relative-abundan
+#| fig-alt: "Two histograms of simulated relative abundances: raw (strongly right-skewed) and log10-transformed (closer to symmetric)."
+library(ggplot2)
+library(patchwork)
+
+# Simulate example relative abundances (skewed)
+set.seed(123)
+rel_abund <- c(rbeta(1000, 0.5, 10), 0.4, 0.5, 0.6)  # mostly small values, a few dominant taxa
+
+# Add small pseudocount for log transform
+epsilon <- 1e-6
+log_rel_abund <- log10(rel_abund + epsilon)
+
+# Raw histogram
+p1 <- ggplot(data.frame(rel_abund), aes(x = rel_abund)) +
+  geom_histogram(bins = 50, fill = "#69b3a2", color = "white") +
+  labs(x = "Relative abundance", y = "Count") +
+  theme_minimal()
+
+# Log-transformed histogram
+p2 <- ggplot(data.frame(log_rel_abund), aes(x = log_rel_abund)) +
+  geom_histogram(bins = 50, fill = "#404080", color = "white") +
+  labs(x = "log10(relative abundance)", y = "Count") +
+  theme_minimal()
+
+# Combine with patchwork
+p1 + p2
+```
+
+::: notes
+
+**What to say:** **most relative abundances are tiny and a few taxa dominate, which breaks the normality assumption of the t-test; after the log transformation the distribution is much closer to symmetric.** The log plot still has a tail to the left, so it is not perfect. Mention that the choice of the pseudocount changes the left tail. **Transition:** comparing tests.
+
+~1.5 min. IDEA OF THE SLIDE: two histograms of simulated relative abundances (the code draws 1000 values from a beta distribution plus three large values 0.4, 0.5 and 0.6). Left, the raw values: x axis relative abundance, y axis count; a huge bar at the smallest values and a long tail to the right, i.e. strongly right-skewed. Right, the same values on a log10 scale (pseudocount 1e-6): the values are spread out, the main body looks like a bell-shaped hump between roughly 10 to the power of minus 2 and minus 1, with a tail towards very small values.
+
+:::
+
+## Wilcoxon vs t-test
+
+```{r}
+#| label: wilcoxon-vs-t-test
+#| fig-alt: "Jittered points for two groups with median (red) and mean (blue) lines and p-values from the Wilcoxon test (about 4.9e-06) and t-test (about 0.93)."
+#| fig-width: 7
+#| fig-height: 4
+
+library(ggplot2)
+library(ggpubr)
+
+set.seed(123)
+
+# Simulate data where medians differ but means don't (skewed + outliers)
+group1 <- c(rnorm(18, mean = 0.2, sd = 0.1), 3, 3.5)    # 2 big outliers in group1
+group2 <- rnorm(20, mean = 0.5, sd = 0.1)
+
+df <- data.frame(
+    group = rep(c("Group1", "Group2"), times = c(20, 20)),
+    value = c(group1, group2)
+)
+
+ggplot(df, aes(x = group, y = value, fill = group)) +
+    geom_jitter(width = 0.15, alpha = 0.6) +
+    stat_summary(fun = median, geom = "crossbar", width = 0.5, color = "red", fatten = 2, show.legend = FALSE) +
+    stat_summary(fun = mean, geom = "crossbar", width = 0.5, color = "blue", fatten = 2, show.legend = FALSE) +
+    stat_compare_means(method = "wilcox.test", label.y = max(df$value) + 0.5, color = "red") +
+    stat_compare_means(method = "t.test", label.y = max(df$value) + 0.15, color = "blue") +
+    labs(
+        y = "Value",
+        x = NULL
+    ) +
+    theme_minimal() +
+    theme(legend.position = "none")
+```
+
+::: notes
+
+**What to say:** **the tests answer different questions; the t-test compares means and is sensitive to outliers, while the Wilcoxon (rank sum) test compares the ranks and is robust to them.** With skewed microbiome data this matters. Heads-up for the teacher: the code comment says means differ and medians do not, which is the opposite of the figure; trust the figure.
+
+**Likely question:** which one should I trust? It depends on the question, which is why the benchmark compares simple methods. **Transition:** back to the paper.
+
+~2 min. IDEA OF THE SLIDE: a simulated example. Two groups of 20 observations are shown as jittered points: Group1 has 18 values around 0.2 plus two big outliers (about 3 and 3.5), Group2 has 20 values around 0.5. For each group a red line marks the median and a blue line the mean. Text at the top gives the two test results: Wilcoxon test (red) p = 4.9e-06 and t-test (blue) p = 0.93.
+
+**How to read the plot:** the blue mean lines are almost at the same height for both groups (the outliers pull the mean of Group1 up to about 0.5), so the t-test sees no difference. The red median lines are clearly different (about 0.2 versus 0.5), so the Wilcoxon test, which compares ranks, finds a very significant difference.
+
+:::
+
+## Elementary methods provide more replicable results in microbial differential abundance analysis
+
+_We are developing a package containing all these methods_
+
+::: notes
+
+**What to say:** a recap: Wilcoxon on relative abundances, t-test on log relative abundances, logistic regression on presence/absence. **The speakers announce a package that bundles all of these methods; the name is not given on the slide**, so say that it is under development and the OMA book will refer to it when it is released. Do not promise features.
+
+**Transition:** exercises.
+
+~1 min. IDEA OF THE SLIDE: the same title as before (the Pelto et al. 2025 paper) and an italic sentence: we are developing a package containing all these methods.
+
+:::
+
+## Exercises
+
+From OMA online book, Chapter 17:  Differential abundance
+
+- All exercises
+
+::: notes
+
+**What to say:** students run differential abundance tests on a data set, including the simple methods from this lecture, and compare the results. Remind them about multiple testing correction (adjusted p values).
+
+Exercise time, ~40 min. IDEA OF THE SLIDE: task slide for OMA chapter 17 Differential abundance, all exercises.
+
+**Teaching cues:** if time is short, choose a subset of the exercises. Walk around. **End of Day 3:** recap ordination (PCA, PCoA, RDA) and DAA; tomorrow multiomics.
+
+:::
+
+# Day 4
+
+::: notes
+
+**What to say:** a short recap of Day 3 (beta diversity, ordination, differential abundance). Today: integrating several omics data sets, then the wrap-up and feedback. **Transition:** multiomics.
+
+~30 s. IDEA OF THE SLIDE: a section divider that opens the fourth and last day of teaching.
+
+:::
+
+# Multiomics integration
+
+::: notes
+
+**What to say:** multiomics integration means combining microbiome data with other data types measured in the same study, for example metabolomics or host measurements. **Transition:** overview.
+
+~15 s. IDEA OF THE SLIDE: a section divider for multiomics integration.
+
+:::
+
+## Multiomics integration
+
+- Data containers
+- Methods
+
+::: notes
+
+**What to say:** **two things are needed for integration: a way to store several data sets together (data containers) and methods to analyse them jointly.** First we see how the TreeSE can hold more than one experiment, then three method families. **Transition:** the container.
+
+~1 min. IDEA OF THE SLIDE: two bullets that structure the block: data containers and methods.
+
+:::
+
+## Alternative experiment
+
+- `altExp()`
+- Slot in `r BiocStyle::Biocpkg("TreeSummarizedExperiment")`
+- One-to-one sample mapping
+
+::: notes
+
+**What to say:** **altExp() stores alternative experiments inside a TreeSE: additional data sets measured on the same samples** (for example another taxonomic level, or a metabolomics assay). The mapping is one-to-one: each column of the alternative experiment is the same sample as the column of the main experiment, so the subsetting of samples applies to all. Show with the code in the demo: altExp(tse, 'name') returns it, and altExp(tse, 'name') <- other adds one.
+
+**Likely question:** what if the data sets have different samples? Then the MultiAssayExperiment container is the tool; it is not on this slide, mention it only if asked (its logo appeared on the ecosystem slide). **Transition:** methods.
+
+~2 min. IDEA OF THE SLIDE: three bullets: altExp(); it is a slot in the TreeSummarizedExperiment class; one-to-one sample mapping.
+
+:::
+
+## Methods
+
+- Association
+- Ordination
+- Supervised machine learning
+
+::: notes
+
+**What to say:** **three families of integration methods.** Association: measure the relationship between features of different data sets (correlations); this is covered in detail today. Ordination: joint dimension reduction, building on Day 3. Supervised machine learning: predict an outcome using data from many sources; only mentioned here.
+
+**Heads-up for the teacher:** a separate machine learning deck exists but is an unfinished skeleton; do not refer to it. **Transition:** association, in practice.
+
+~1 min. IDEA OF THE SLIDE: three bullets: association, ordination, supervised machine learning.
+
+:::
+
+## Cross-association
+
+- CLR + Spearman $\rho$
+
+```{r}
+#| label: cross-association
+#| fig-alt: "Clustered heatmap of cross-correlations between microbial classes and another data set, from blue (negative) to red (positive)."
+#| fig-width: 10
+#| 
+data("HintikkaXOData")
+mae <- HintikkaXOData
+
+mae[[1]] <- agglomerateByPrevalence(mae[[1]], prevalence = 0.2, rank = "Class")
+mae[[1]] <- transformAssay(mae[[1]], method = "rclr")
+
+mat <- getCrossAssociation(
+  mae, assay.type1 = "rclr", experiment2 = 3, 
+  assay.type2 = "signals", mode = "matrix"
+)
+
+library(pheatmap)
+
+pheatmap(mat)
+```
+
+::: notes
+
+**What to say:** **cross-association asks which microbial taxa go together with which features of the other data set.** Heads-up for the teacher: the slide says CLR but the code uses rclr, the robust version of CLR that handles zeros without a pseudocount. Labels are small, so explain the colour scale and point at a few strong blocks. **Transition:** what CLR is.
+
+~3 min. IDEA OF THE SLIDE: one bullet (CLR plus Spearman rho) and a clustered heatmap. The code loads the HintikkaXOData multi-assay experiment (a MultiAssayExperiment), agglomerates the microbiome experiment by prevalence (prevalence 0.2) at the Class rank, applies the rclr transformation, then uses getCrossAssociation to compute the correlations between the classes and the features of the third experiment (assay signals), returned as a matrix, and draws it with pheatmap.
+
+**How to read the heatmap:** rows are bacterial classes (names on the right), columns are the variables of the other data set (names at the bottom); each cell is a correlation coefficient. The colour scale goes from blue (negative, about minus 0.3) through light yellow (zero) to red (positive, about 0.3). The dendrograms show the clustering of rows and columns, so groups of similar variables are placed next to each other; look for red or blue blocks.
+
+:::
+
+## Centered log-ratio (CLR)
+
+$$
+\text{CLR}(x_i) = \log\left(\frac{x_i}{g(x)}\right),\quad
+g(x) = \left(\prod_{j=1}^{D} x_j \right)^{1/D}
+$$
+
+- $x_i$: the i-th component of the composition  
+- $g(x)$: geometric mean of the composition
+
+::: notes
+
+**What to say:** **CLR divides every taxon by the geometric mean of all the taxa in the same sample and takes the logarithm.** The result is the abundance of a taxon relative to the typical taxon in that sample, on a log scale. This puts the compositional data on a scale where standard statistical tools can be used.
+
+**Pitfall:** the geometric mean is zero if any component is zero, so a pseudocount or the robust rclr must be used. The bullets render x_i and g(x) as plain text because of the way the formulas are typed; it is not an error in the content. **Transition:** the next slide gives a numeric example of the two kinds of mean.
+
+~2.5 min. IDEA OF THE SLIDE: the definition of the centered log-ratio: CLR(x_i) = log(x_i / g(x)), where g(x) is the geometric mean of the D components, the D-th root of their product. Two bullets in plain text give the meaning of x_i (the i-th component of the composition) and g(x) (the geometric mean).
+
+:::
+
+##
+
+$$
+\text{Arithmetic mean} = \frac{2 + 8 + 32}{3} = \frac{42}{3} = 14
+$$
+
+
+$$
+\text{Geometric mean} = \sqrt[3]{2 \cdot 8 \cdot 32} = \sqrt[3]{512} = 8
+$$
+
+::: notes
+
+**What to say:** **the arithmetic mean is the additive average and is pulled up by the large value; the geometric mean is the multiplicative average and is less sensitive to large values**: here 8 is the middle value, each step 2, 8, 32 multiplies by 4. This is why CLR uses the geometric mean: it is natural when data are ratios and vary over orders of magnitude.
+
+~1.5 min. IDEA OF THE SLIDE: a worked example with the three values 2, 8 and 32. The arithmetic mean is (2 + 8 + 32) / 3 = 42 / 3 = 14. The geometric mean is the cube root of 2 times 8 times 32 = cube root of 512 = 8.
+
+**Teaching cue:** ask a student to calculate it. **Transition:** why is CLR useful?
+
+:::
+
+##
+
+- Removes compositional constraints (e.g., constant sum)
+- Allows use of standard statistical tools (e.g. PCA)
+- Symmetric: values centered around zero
+
+::: notes
+
+**What to say:** **after CLR the values are no longer constrained to sum to one, and positive and negative values are balanced around zero, so PCA, correlation and linear models can be applied.** Positive values mean above the sample's geometric mean, negative below.
+
+**Likely question:** what about zeros? A pseudocount is added or the robust variant rclr is used. **Transition:** the correlation measure used in the heatmap.
+
+~1 min. IDEA OF THE SLIDE: three bullets on the properties of CLR: it removes the compositional constraint (for example the constant sum); it allows the use of standard statistical tools (for example PCA); it is symmetric, with values centred around zero.
+
+:::
+
+## Pearson correlation
+
+- "Normalized covariance"
+- Spearman rho = Pearson calculated for ranks of values
+
+$$
+r = \frac{ \sum_{i=1}^{n} (x_i - \bar{x})(y_i - \bar{y}) }{
+\sqrt{ \sum_{i=1}^{n} (x_i - \bar{x})^2 } \cdot 
+\sqrt{ \sum_{i=1}^{n} (y_i - \bar{y})^2 } }
+$$
+
+::: notes
+
+**What to say:** **Pearson r measures the strength of the linear relationship between two variables, between minus 1 and 1.** Spearman rho uses the ranks instead of the values, so it captures any monotone relationship and is less sensitive to outliers and skew. This is why the cross-association heatmap used Spearman on CLR data. Do not derive the formula; it is shown for reference.
+
+**Pitfall:** correlation is not causation, and many tests need multiple testing correction. **Transition:** demo and exercises.
+
+~2 min. IDEA OF THE SLIDE: two bullets (Pearson correlation is a normalised covariance; Spearman rho equals Pearson calculated on the ranks of the values) and the formula: r equals the sum of the products of the deviations from the means of x and y, divided by the product of the square roots of the sums of squared deviations.
+
+:::
+
+## Demonstration
+
+::: notes
+
+DEMO, ~15 min. IDEA OF THE SLIDE: an intentionally empty slide titled Demonstration; switch to RStudio.
+
+**What to demonstrate:** run the cross-association analysis step by step: load the multi-assay data, agglomerate and transform the microbiome part (rclr), call getCrossAssociation with Spearman correlation, show the result as a table with p values and as a matrix, and draw the heatmap. Show how to filter to significant associations and explain the effect of the adjustment for multiple testing.
+
+**Key message:** **cross-association relates the features of two data sets of the same samples; the results should be corrected for multiple testing.** Content in OMA chapter 23.
+
+:::
+
+## Exercises
+
+From OMA online book, Chapter 23: Cross-association
+
+- All exercises
+
+::: notes
+
+**What to say:** students apply the cross-association workflow on the example data and interpret the heatmap. Walk around.
+
+Exercise time, ~40 min. IDEA OF THE SLIDE: task slide for OMA chapter 23 Cross-association, all exercises.
+
+**Teaching cue:** this is the last exercise session. After it, wrap up the course: thank the participants and show the contact slides.
+
+:::
+
+# Contact info {.smaller}
+
+::: columns
+::: {.column width="62%"}
+
+- tvborm@utu.fi
+- [github.com/microbiome/OMA/issues](https://github.com/microbiome/OMA/issues)
+- [community-bioc.zulipchat.com](https://community-bioc.zulipchat.com)
+
+:::
+
+::: {.column width="38%"}
+
+```{r}
+#| fig-alt: "QR code linking to the OMA issue tracker."
+#| label: qrcode
+#| fig-align: center
+#| fig-cap: "QR code to the OMA issue tracker"
+#| echo: false
+
+library(qrcode)
+qr_code("https://github.com/microbiome/OMA/issues") |> plot()
+```
+
+:::
+
+:::
+
+::: notes
+
+**What to say:** after the course the students can get help from the OMA issue tracker (report errors or ask questions about the book; the repository has no discussion forum) and from the Bioconductor community on Zulip, and they are welcome to contribute. They can scan the QR code with a phone.
+
+~2 min. IDEA OF THE SLIDE: contact information and help channels: an email address, the OMA issue tracker on GitHub, the Bioconductor community on Zulip, and a QR code on the right which links to the OMA issue tracker.
+
+**Teaching cue:** leave it on screen for a moment. **Transition:** the next slide has the feedback form.
+
+:::
+
+# Contact info {.smaller}
+
+::: columns
+::: {.column width="62%"}
+
+- tvborm@utu.fi & t.f.s.bastiaanssen@amsterdamumc.nl
+- [github.com/microbiome/OMA/issues](https://github.com/microbiome/OMA/issues)
+- [community-bioc.zulipchat.com](https://community-bioc.zulipchat.com)
+
+![](figures/bioconductor_logo_rgb.jpg){fig-alt="Bioconductor logo." width=80%}
+
+:::
+
+::: {.column width="38%"}
+
+```{r}
+#| fig-alt: "QR code linking to the course feedback form."
+#| label: qrcode2
+#| fig-align: center
+#| fig-cap: "Feedback form: https://forms.gle/mZRAAWiuFtpPjoZp6"
+#| echo: false
+
+library(qrcode)
+qr_code("https://forms.gle/mZRAAWiuFtpPjoZp6") |> plot()
+```
+
+:::
+
+:::
+
+::: notes
+
+**What to say:** thank the participants. **Ask them to fill in the feedback form before leaving**, it takes a few minutes and helps improve the course. The OMA issue tracker and the Zulip channel are repeated as the places to ask questions. The same forum remark applies as on the previous slide: GitHub issues, not discussions.
+
+~2 min. IDEA OF THE SLIDE: a second contact slide with an additional contact, the Bioconductor logo and a QR code. The QR code leads to the course feedback form (verified to open).
+
+**Teaching cue:** give time for the form now, in the room.
+
+:::
+
+# Extra material
+
+::: notes
+
+**What to say:** this is optional material, used only if time allows or if students ask. Do not present it unless needed.
+
+~15 s. IDEA OF THE SLIDE: a section divider for the extra material.
+
+:::
+
+## Formulas in R {.smaller}
+
+_Symbolic way to express a model or relationship between variables_
+
+| Formula                          | How to Read                                                                  | When to Use                                                                 |
+|----------------------------------|-------------------------------------------------------------------------------|------------------------------------------------------------------------------|
+| `y ~ 1`                          | Model with intercept only                                                   | Intercept-only (null model)                                                |
+| `y ~ x`                          | y is modeled by x                                                            | Simple linear regression                                                    |
+| `y ~ x + z`                      | y is modeled by x and z (additive effects)                                  | Multiple predictors, no interactions                                       |
+| `y ~ x * z`                      | x + z + interaction x:z                                                     | You want to model interaction between x and z                              |
+| `y ~ x + (1 | group)`            | y modeled by x + random intercept for group                                 | Repeated measures, hierarchical data, group-level baseline variation       |
+
+::: notes
+
+**What to say:** **the tilde reads 'is modelled by': the response is on the left, the explanatory variables on the right.** Formulas are used by many R functions: lm, glm, mixed models and also by the RDA formula and in some DAA methods. The last row, with (1 | group), is mixed-model notation from the lme4 style, used for repeated measures such as several samples per patient.
+
+~3 min, optional. IDEA OF THE SLIDE: a short statement (formulas are a symbolic way to express a model or a relationship between variables) and a table of five formulas with how to read each and when to use it: y ~ 1 (intercept only; null model); y ~ x (y modelled by x; simple linear regression); y ~ x + z (additive effects of x and z; multiple predictors, no interactions); y ~ x * z (x + z + the interaction x:z; when you want to model an interaction); y ~ x + (1 | group) (x plus a random intercept per group; repeated measures, hierarchical data).
+
+**Teaching cue:** use as a reference when students ask what the formula in addRDA means.
+
+:::

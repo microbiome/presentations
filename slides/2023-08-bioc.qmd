@@ -1,0 +1,654 @@
+---
+date: "2023-08"
+date-format: "MMMM YYYY"
+title: Orchestrating microbiome multi-omics
+subtitle: Bioconductor conference, 2023
+author: Leo Lahti @antagomir
+title-slide-attributes:
+  data-notes: "**Idea of the talk:** a 2023 conference talk (Bioconductor conference, August 2023) about orchestrating microbiome multi-omics with R and Bioconductor. Its storyline: microbiome data need a rich data container (TreeSummarizedExperiment); several experiments are combined with MultiAssayExperiment; a package ecosystem (mia and friends) and open data resources are built on top; a short code example shows a cross-correlation of taxa and metabolites; and the OMA book and the community make it sustainable. **Audience:** Bioconductor users with mixed microbiome experience. **Timing:** plan about 15-20 min plus questions; several slides at the end are optional or duplicates and can be skipped. **Heads-up for the teacher:** it is an older talk, so some function names have changed since 2023 (see the minimal example), and the title slide author line is written as \"Leo Lahti @antagomir\" in the front matter, which Quarto parses as a citation (render warning: citation antagomir not found), so the handle may show up wrongly; check the title slide. **Transition:** the next slide introduces the speaker and the topic."
+---
+
+## Orchestrating microbiome multi-omics with R and Bioconductor {.smaller}
+
+```{=html}
+<!--
+
+{background-color="white"}
+
+To print into PDF, open the revealjs html locally and insert ?print-pdf into the url:
+lahti_bioc2023.html?print-pdf#/title-slide
+
+Then print with Margins "none"
+
+Canvas:
+https://quarto.org/docs/presentations/revealjs/presenting.html
+
+-->
+```
+
+**Leo Lahti \@antagomir** \| Department of Computing, University of Turku, Finland
+
+![](figures/bioc2023-conference-banner.png){width="29%" fig-alt="Banner of the Bioconductor conference, August 2-4, 2023, with the BioC2023 logo."}
+
+::: {.notes}
+
+**What to say.**
+
+- Introduce yourself and the conference.
+- **State the topic: how Bioconductor data structures and packages support microbiome and multi-omics analysis.**
+
+**Idea of the slide.** The opening slide of the talk, with the full title "Orchestrating microbiome multi-omics with R and Bioconductor". It gives the speaker (Leo Lahti, handle @antagomir) and affiliation (Department of Computing, University of Turku, Finland), and shows the banner of the Bioconductor conference, August 2-4, 2023, with the BioC2023 logo. The HTML comment in the source is about printing to PDF and is not visible.
+
+**Teaching cues.** About 1 min. Transition: "Let us begin with how we organise microbiome data."
+
+:::
+
+## Organizing microbiome data {.smaller .scrollable}
+
+:::::: r-hstack
+::::: columns
+::: {.column width="40%"}
+**Side information**\
+sample & feature metadata
+
+**Multiple assays**\
+counts, relabundance, phILR..
+
+**Alternative experiments** \
+16S, metagenome, phylogenetic microarrays; pipelines
+
+**Cross-kingdom analyses**  bacteriome, archaeome, virome, mykobiome, eukaryome
+
+**Hierarchical data**\
+taxonomic levels, nested designs, sample & feature trees
+:::
+
+::: {.column width="60%"}
+![](figures/treesummarizedexperiment-structure.png){fig-alt="Structure of the TreeSummarizedExperiment class: assays, row and column data, row and column trees, reference sequence and metadata."}
+:::
+:::::
+::::::
+
+::: {.notes}
+
+**What to say.**
+
+- **The TreeSE supports the typical needs of microbiome data:** side information, multiple assays, alternative experiments, cross-kingdom analyses and hierarchical data.
+- Walk through one example per bullet: the same samples can have counts, relative abundances and CLR-transformed values as separate assays; taxonomic levels and phylogenetic trees are the hierarchies.
+
+**Idea of the slide.** It lists what a data container for microbiome data must support, next to a figure of the TreeSummarizedExperiment (TreeSE) class. Left column, in bold: **Side information** (sample and feature metadata); **Multiple assays** (counts, relative abundances, phILR, and so on); **Alternative experiments** (16S, metagenome, phylogenetic microarrays, pipelines); **Cross-kingdom analyses** (bacteriome, archaeome, virome, mycobiome, eukaryome); **Hierarchical data** (taxonomic levels, nested designs, sample and feature trees). The figure on the right is the structure of the class: the assay matrices in the middle (several layers stacked), row data and column data (feature and sample information), row and column trees on the sides, reference sequences for the features, and free-form metadata. The slide scrolls if the content does not fit.
+
+**Teaching cues.** About 2.5 min. Likely question: "What is the difference between assays and alternative experiments?" **Assays share the same rows and columns; alternative experiments can have different features for the same samples.** Transition: "How does this fit into an analysis workflow?"
+
+:::
+
+##  {.smaller}
+
+<!-- Analysis workflow with *mia* {.smaller} -->
+
+![Fig. by Domenick Braccia (EuroBioC 2020)](figures/data-containers-pipeline-titled.png)
+
+::: {.notes}
+
+**What to say.**
+
+- **Standardised data containers support collaborative development of analysis methods and workflows:** every package reads and writes the same object, so tools can be chained.
+- Walk through import, the TreeSE object, the mia pipeline and miaViz.
+
+**Idea of the slide.** A slide with no title, showing a workflow figure by Domenick Braccia (EuroBioC 2020) titled "Standardized data containers support collaborative development of analysis methods and workflows". Read it top to bottom. **Import data:** raw data (counts table, metadata, taxa tree) or existing data objects from widely used software (phyloseq, BIOM, DADA2) go in. **The TreeSE object:** the central container with taxonomic tree, row links and row data (taxa as rows), assays and column data (samples as columns) and metadata. **The mia pipeline:** accessing taxonomic information (adding a tree and aggregating by it), quality control (adding quality metrics to the sample data), and **visualising with miaViz** (a taxonomic tree plot coloured by prevalence).
+
+**Teaching cues.** About 1.5 min. There is no slide title, so explain what the figure shows. The function names in the figure are as of 2020. Transition: "Next, how to integrate several experiments."
+
+:::
+
+## Integrating multiple experiments {.smaller}
+
+Combine **taxonomic, metagenomic & functional profiling, and host measurements** 
+
+by extending the Bioconductor *MultiAssayExperiment* class.
+
+:::: {layout="[50, 50]"}
+![](figures/treese-and-multiassayexperiment.png){height="400" fig-alt="TreeSummarizedExperiment (taxonomic profiles, multiple assays, alternative experiments, hierarchies) next to MultiAssayExperiment (integrating multiple omics), with schematic structures."}
+
+::: {layout="[[100], [100]]"}
+![](figures/altexp-vs-multiassay-table.png){fig-alt="Table comparing the assays, altExp and MultiAssay options by rows, columns and recommended use."} ![](figures/multiassayexperiment-paper.png){fig-alt="Title and authors of the paper Software for the Integration of Multiomics Experiments in Bioconductor."}
+:::
+::::
+
+<!--$\rightarrow$ Interoperability, sustainability, efficiency-->
+
+::: {.notes}
+
+**What to say.**
+
+- **To combine taxonomic, metagenomic, functional and host data, we extend MultiAssayExperiment.**
+- **Rule of thumb: assays for transformations of the same table, altExp for alternative views of the same samples, MultiAssay for different omics with a sample mapping.**
+
+**Idea of the slide.** It explains how multiple data types are combined. The text: combine taxonomic, metagenomic and functional profiling and host measurements by extending the Bioconductor MultiAssayExperiment class. Three images: **left,** a figure comparing TreeSE (taxonomic profiles, multiple assays, alternative experiments, hierarchies, sequence information, experiment metadata) with MultiAssayExperiment (Ramos et al. 2017, "integrating multiple omics") with schematic structures; **top right,** a small table comparing the three options for storing several tables: **assays** (rows match, columns match; recommended for data transformations), **altExp** (rows free, columns match; recommended for alternative experiments), **MultiAssay** (rows free, columns free via a mapping; recommended for multi-omic experiments); **bottom right,** the title of the MultiAssayExperiment paper, "Software for the Integration of Multiomics Experiments in Bioconductor".
+
+**Teaching cues.** About 2 min. Likely question: "When do I use altExp and when MultiAssay?" Answer: altExp when all experiments are measured on the same samples; MultiAssay when samples differ across experiments, such as some samples missing from one omic, or several measurements per subject. Transition: "What do we gain?"
+
+:::
+
+## Benefits for microbiome data science {.smaller}
+
+::::: columns
+::: {.column width="60%"}
+![](figures/treese-and-multiassayexperiment.png){fig-alt="TreeSummarizedExperiment (taxonomic profiles, multiple assays, alternative experiments, hierarchies) next to MultiAssayExperiment (integrating multiple omics), with schematic structures."}
+:::
+
+::: {.column width="40%"}
+**Extended**\
+enhances multi-assay analyses in microbiome studies
+
+**Optimized**\
+speed, memory & scale (sample sizes, datasets, cohorts)
+
+**Integrated**\
+with other applications & frameworks (e.g. Single Cell, Spatial transcriptomics)
+:::
+:::::
+
+<!--$\rightarrow$ Interoperability, sustainability, efficiency-->
+
+::: {.notes}
+
+**What to say.**
+
+- **Extended:** more kinds of data can live in one object.
+- **Optimized:** the framework handles large cohorts and meta-analyses efficiently.
+- **Integrated:** because it is part of Bioconductor, methods developed for other fields such as single-cell and spatial transcriptomics can be reused for microbiome data.
+
+**Idea of the slide.** It presents three benefits, as bold keywords with one line each, next to the same TreeSE vs MultiAssayExperiment figure as on the previous slide. **Extended:** enhances multi-assay analyses in microbiome studies. **Optimized:** speed, memory and scale (sample sizes, datasets, cohorts). **Integrated:** with other applications and frameworks (for example single cell and spatial transcriptomics).
+
+**Teaching cues.** About 1.5 min. Transition: "Which packages and data sit on top of this framework?"
+
+:::
+
+## Package and data ecosystem {.smaller}
+
+Bioconductor methods & packages supporting the framework.
+
+::::: columns
+::: {.column width="50%"}
+![](figures/miaviz-plot-functions-overview.png){fig-alt="Overview of plot functions in the miaViz package."}
+:::
+
+::: {.column width="50%"}
+-   Basic wrangling: transformations, agglomeration, split/merge etc.
+
+-   Alpha & beta diversity
+
+-   Dimension reduction (scater)
+
+-   Differential abundance (ANCOMBC, ALDEx2, benchdamic)
+
+-   Visualization (miaViz)
+
+-   Time series manipulation (miaTime)
+
+-   Ecological simulations (miaSim)
+
+![](figures/old_mia_logo.png){width="80" fig-alt="mia logo."} ![](figures/bioconductor_logo_rgb.jpg){.absolute width="200" top="585" left="680" fig-alt="Bioconductor logo."}
+:::
+:::::
+
+::: {.notes}
+
+**What to say.**
+
+- **Bioconductor methods and packages built around the framework cover the standard microbiome analysis steps.**
+- Some are microbiome-specific (mia, miaViz, miaTime, miaSim), others come from general Bioconductor (scater for dimension reduction) or from the statistics community (ANCOMBC, ALDEx2, benchdamic).
+
+**Idea of the slide.** An overview of the package ecosystem. On the left is a figure with an overview of the plot functions in miaViz. On the right is a list of methods and packages: basic wrangling (transformations, agglomeration, split and merge); alpha and beta diversity; dimension reduction (scater); differential abundance (ANCOMBC, ALDEx2, benchdamic); visualisation (miaViz); time series manipulation (miaTime); ecological simulations (miaSim). The old mia logo and the Bioconductor logo are at the bottom.
+
+**Teaching cues.** About 2 min. Do not explain each method here. Transition: "How do we get data in, and where do we find data?"
+
+:::
+
+##  {.smaller}
+
+### Importers for other common formats
+
+Linking with other common formats and microbiome data science frameworks.
+
+![](figures/qiime2-logo.png){height="120" fig-alt="QIIME 2 logo."} ![](figures/mothur-logo.png){height="120" fig-alt="mothur logo."} ![](figures/biom-logo.png){height="120" fig-alt="BIOM format logo."} ![](figures/phyloseq-logo.png){height="120" fig-alt="phyloseq logo."}
+
+### Open data resources
+
+Open microbiome data sets readily available in *TreeSummarizedExperiment* format via *curatedMetagenomicData*, *EBI MGnify*, Bioconductor *ExperimentHub*, and packages.
+
+::: {layout="[[40, 30, 33]]"}
+![](figures/experimenthub-curatedmetagenomicdata-paper.png){width="350" fig-alt="Title of the paper Accessible, curated metagenomic data through ExperimentHub."}
+
+![](figures/mgnify-homepage.png){width="303" fig-alt="Homepage of EBI MGnify."}
+
+![](figures/microbiomedatasets-bioc-page.png){width="420" fig-alt="Bioconductor page of the microbiomeDataSets package."}
+:::
+
+::: {.notes}
+
+**What to say.**
+
+- **You do not need to start from scratch: existing pipelines' outputs can be imported, and many public data sets are already available as TreeSE objects.**
+- Point out that this makes examples and tutorials easy to reproduce.
+
+**Idea of the slide.** A slide with no title but two subheadings. **Importers for other common formats:** logos of QIIME 2, mothur, BIOM and phyloseq, meaning that data produced by these tools can be imported into the TreeSE. **Open data resources:** open microbiome data sets are readily available in TreeSummarizedExperiment format via curatedMetagenomicData, EBI MGnify, Bioconductor ExperimentHub and packages. The three screenshots are, from left, the paper title "Accessible, curated metagenomic data through ExperimentHub", the EBI MGnify homepage, and the Bioconductor page of the microbiomeDataSets package.
+
+**Teaching cues.** About 2 min. Transition: "Let us see a minimal example."
+
+:::
+
+## Minimal example {.smaller}
+
+Cross-correlating taxonomic and metabolomic profiles from a dietary intervention study in mice (Hintikka et al. 2021).
+
+```{r}
+#| label: minimal-example
+#| echo: true
+#| fig-width: 12
+#| fig-height: 4
+#| fig-alt: "Heatmap of correlations between microbial families and metabolites, with hierarchical clustering."
+#| fig-pos: r
+#| code-line-numbers: "false"
+#| cache: true
+library(mia)
+
+# Import data and rename
+data("HintikkaXOData")
+mae <- HintikkaXOData
+  
+# Agglomerate rare taxa by prevalence at the Family level & log10-transform read  counts
+mae[["microbiota"]] <- agglomerateByPrevalence(mae[["microbiota"]], rank = "Family")
+mae[["microbiota"]] <- transformAssay(mae[["microbiota"]], method = "clr", pseudocount = 1)
+
+# Get cross-correlation between taxa & metabolites
+x <- testExperimentCrossAssociation(mae, experiment1 = "microbiota", experiment2 = "metabolites",
+                                               assay.type1 = "clr", assay.type2 = "nmr",
+                                               mode = "matrix", sort = TRUE)$cor
+
+# Visualize taxa-metabolite associations on heatmap
+ComplexHeatmap::Heatmap(x)
+```
+
+::: {.notes}
+
+**What to say.**
+
+- **Within a few lines we go from the data to a taxa-metabolite correlation heatmap, because both data types sit in one MultiAssayExperiment.**
+- The code is echoed and runs when the slides are built.
+
+**Idea of the slide.** A short, runnable example with a result figure. The task, from Hintikka et al. 2021: cross-correlate taxonomic and metabolomic profiles from a dietary intervention study in mice. The code, line by line: `library(mia)` loads the package; `data("HintikkaXOData")` loads a MultiAssayExperiment with a microbiota experiment and a metabolites experiment, saved as `mae`; `agglomerateByPrevalence(..., rank = "Family")` merges rare taxa up to Family level, keeping only prevalent ones; `transformAssay(..., method = "clr", pseudocount = 1)` computes the centered log-ratio transformation, a standard transformation for compositional data, after adding a pseudocount of 1 to avoid log of zero; `testExperimentCrossAssociation(...)` calculates the correlation between every taxon (CLR assay) and every metabolite (the `nmr` assay) and returns the correlation matrix (`mode = "matrix"`, `$cor`), sorted; `ComplexHeatmap::Heatmap(x)` draws it.
+
+**Expected output:** a clustered heatmap of correlations between microbial families and metabolites, where hierarchical clustering groups rows and columns with similar profiles; colours show the strength and sign of correlation.
+
+**Teaching cues.** About 3 min. **Heads-up for the teacher:** the comment in the code says "log10-transform read counts" but the code applies CLR; and `testExperimentCrossAssociation` has since been renamed in mia (current versions use `getCrossAssociation`), the old name still works in the version used to build these slides. Transition: "Where can you learn more?"
+
+:::
+
+## Documentation: *OMA* Gitbook (beta) {.smaller}
+
+Complements other Bioconductor Gitbooks; overlapping methods and analysis strategies: [microbiome.github.io/OMA]{.underline}
+
+::::: columns
+::: {.column width="65%"}
+![](figures/oma-book-table-of-contents.png){fig-alt="Table of contents and title page of the OMA online book."}
+:::
+
+::: {.column width="35%"}
+![](figures/osca-book-homepage.png){width="350" fig-alt="Homepage of the OSCA book on single-cell analysis with Bioconductor."}\
+![](figures/osta-book-homepage.png){width="350" fig-alt="Homepage of the OSTA book on spatially resolved transcriptomics analysis with Bioconductor."}
+:::
+:::::
+
+::: {.notes}
+
+**What to say.**
+
+- **OMA is the Bioconductor-style online book for microbiome analysis,** with worked examples and best practices.
+- OSCA and OSTA follow the same style for single-cell and spatial data.
+
+**Idea of the slide.** It introduces the documentation, the OMA (Orchestrating Microbiome Analysis) online book, marked "beta" in 2023, which complements other Bioconductor books with overlapping methods and analysis strategies. The text gives the address microbiome.github.io/OMA. On the left, a screenshot of the table of contents and title page of the OMA book; on the right, the homepages of the OSCA (single-cell analysis) and OSTA (spatially resolved transcriptomics) books.
+
+**Teaching cues.** About 1.5 min. Show the table of contents. Transition: "The people behind the project."
+
+:::
+
+## Community {.smaller}
+
+::::: columns
+::: {.column width="70%"}
+**Coordination:** Tuomas Borman, Leo Lahti
+
+Giulio Benedetti, Yağmur Şimşek, Basil Courbayre, Jeba Akewak, Daena Rys, Henrik Eckermann, Chouaib Benchraka, Rajesh Shigdel, Artur Sannikov, Lu Yang, Renuka Potbhare, S. A. Shetty, R. Huang, F. G.M. Ernst, D. J. Braccia, H. C. Bravo; 20+ contributors, 10+ countries. Welcome to join!
+
+**Acknowledgments:** TreeSummarizedExperiment, SingleCellExperiment, MultiAssayExperiment, curatedMetagenomicData, MGnifyR, phILR, ANCOMBC, ALDEx2, benchdamic, scater, scuttle authors..
+
+**Courses in 2023:** Pune (IND) \| Turku & Oulu (FIN) \| Utrecht, Wageningen & Radboud (NLD) \| Norwich (UK) \|Bergen (NO)
+:::
+
+::: {.column width="30%"}
+![](figures/slack-miaverse-and-website-qr.png){.absolute width="300" top="0" left="720" fig-alt="Slack channel miaverse and project website microbiome.github.io, with a QR code."}\
+![](figures/renuka.png){.absolute width="180" top="265" left="760" fig-alt="Photograph of two members of the mia community."}\
+![](figures/ccby.png){.absolute width="120" top="535" left="800" fig-alt="Creative Commons Attribution (CC BY) licence badge."}
+:::
+:::::
+
+:::::::::: columns
+::: {.column width="14%"}
+![](figures/turun_yliopiston_logo.jpg){fig-alt="University of Turku logo."}
+:::
+
+::: {.column width="14%"}
+![](figures/aka.png){fig-alt="Research Council of Finland logo."}
+:::
+
+::: {.column width="14%"}
+![](figures/biocityturku_bakgrund.jpg){fig-alt="BioCity Turku logo."}
+:::
+
+::: {.column width="8%"}
+![](figures/cropped-Turun_Yliopistosaatio_200px.jpg){fig-alt="Turku University Foundation logo."}
+:::
+
+::: {.column width="14%"}
+![](figures/FindingPeno2.jpeg){fig-alt="FindingPheno project logo."}
+:::
+
+::: {.column width="14%"}
+![](figures/ml4microbiome_logo.png){fig-alt="ML4Microbiome logo."}
+:::
+
+::: {.column width="14%"}
+![](figures/bioconductor_logo_cmyk.jpg){fig-alt="Bioconductor logo."}
+:::
+::::::::::
+
+::: {.notes}
+
+**What to say.**
+
+- **The project is community-built: 20+ contributors from 10+ countries; welcome to join.**
+- Thank the authors of the packages this work builds on.
+- Invite the audience to scan the QR code to join the Slack channel.
+
+**Idea of the slide.** The community behind the project. Text: coordination by Tuomas Borman and Leo Lahti; a list of contributors (20+ contributors, 10+ countries, welcome to join); acknowledgments to the authors of the underlying packages (TreeSummarizedExperiment, SingleCellExperiment, MultiAssayExperiment, curatedMetagenomicData, MGnifyR, phILR, ANCOMBC, ALDEx2, benchdamic, scater, scuttle); and the courses in 2023 (Pune in India; Turku and Oulu in Finland; Utrecht, Wageningen and Radboud in the Netherlands; Norwich in the UK; Bergen in Norway). On the right are the Slack channel (miaverse) and website (microbiome.github.io) with a QR code, a photo of two community members, and a CC BY badge. The bottom row shows the logos of supporting organisations: University of Turku, Research Council of Finland, BioCity Turku, Turku University Foundation, FindingPheno, ML4Microbiome and Bioconductor.
+
+**Teaching cues.** About 2 min. The slide scrolls if the content does not fit. Transition: "A few more books and resources."
+
+:::
+
+## 
+
+::: {.notes}
+
+**What to say.** Nothing; click through it quickly.
+
+**Idea of the slide.** A blank slide that exists in the source (an empty slide heading). It has no content.
+
+**Teaching cues.** About 5 s. Transition: "Bioconductor books."
+
+:::
+
+## Bioconductor books
+
+::::: columns
+::: {.column width="50%"}
+![](figures/osca-book-homepage.png){width="350" fig-alt="Homepage of the OSCA book on single-cell analysis with Bioconductor."}\
+![](figures/osta-book-homepage.png){width="350" fig-alt="Homepage of the OSTA book on spatially resolved transcriptomics analysis with Bioconductor."}
+:::
+
+::: {.column width="50%"}
+![](figures/oma-book-homepage.png){fig-alt="Homepage of the OMA online book."}
+:::
+:::::
+
+::: {.notes}
+
+**What to say.** **The books follow a common style of orchestrating analysis in Bioconductor,** with OSCA for single cell, OSTA for spatial transcriptomics and OMA for microbiome.
+
+**Idea of the slide.** An optional slide that shows the homepages of the three Bioconductor books side by side: OSCA and OSTA on the left, OMA on the right.
+
+**Teaching cues.** About 1 min. Skip if you are short of time. Transition: "More resources."
+
+:::
+
+## Resources
+
+Microbiome R package listing:
+
+[github.com/microsud/Tools-Microbiome-Analysis](https://github.com/microsud/Tools-Microbiome-Analysis "Microbiome R packages")
+
+::::: columns
+::: {.column width="20%"}
+![](figures/old_mia_logo.png){fig-alt="mia logo."}
+:::
+
+::: {.column width="80%"}
+![](figures/shetty-lahti-2019-microbiome-data-science.png){fig-alt="Title of the article Microbiome data science by Shetty and Lahti, Journal of Biosciences, 2019."}
+:::
+:::::
+
+<!--Link to Shetty pkg listing-->
+
+<!--![](figures/qrcode-slack-miaverse.png){fig-alt="QR code for the miaverse Slack channel."}-->
+
+::: {.notes}
+
+**What to say.** If students want an overview of what R tools exist for microbiome analysis, start from the package list; the article gives the background.
+
+**Idea of the slide.** An optional resources slide. A link to a list of microbiome R packages maintained on GitHub (microsud/Tools-Microbiome-Analysis); the old mia logo; and the title of the article "Microbiome data science" by Shetty and Lahti (Journal of Biosciences, 2019), which describes the area and the package list.
+
+**Teaching cues.** About 1 min. The link on the slide works. Transition: "A recap of the workflow."
+
+:::
+
+## Microbiome data science workflow {.smaller}
+
+::::: columns
+::: {.column width="32%"}
+Data containers:
+
+-   *TreeSummarizedExperiment*
+
+-   *MultiAssayExperiment*
+
+R/Bioc packages:\
+mia, miaViz
+:::
+
+::: {.column width="68%"}
+![Figure by Domenick Braccia (EuroBioC 2020)](figures/treese-mia-pipeline-overview.png)
+:::
+:::::
+
+::: {.notes}
+
+**What to say.**
+
+- **Data come in through importers into a TreeSE, mia does the processing, miaViz visualises.**
+- The containers are the common interface; the packages are interchangeable parts.
+
+**Idea of the slide.** A recap of the workflow. The left column names the data containers (TreeSummarizedExperiment, MultiAssayExperiment) and the R/Bioconductor packages (mia, miaViz). The figure is a workflow figure by Domenick Braccia (EuroBioC 2020), the same content as the earlier workflow figure but without a title: import data, the TreeSE object (taxonomic tree, row links and data, assays, column data, metadata), then the mia pipeline (taxonomic information, quality control) and visualisation with miaViz (a tree plot coloured by prevalence).
+
+**Teaching cues.** About 1.5 min. The following slides are backup slides. Transition: "Backup material."
+
+:::
+
+## Misc
+
+![Figure source: Moreno-Indias et al. (2021) Statistical and Machine Learning Techniques in Human Microbiome Studies: Contemporary Challenges and Solutions. Frontiers in Microbiology 12:11.](figures/oma.png){width="242"}
+
+::: {.notes}
+
+**What to say.** Use only if asked about the broader field of statistical and machine learning methods for microbiome data.
+
+**Idea of the slide.** An optional backup slide with a small figure from Moreno-Indias et al. (2021), "Statistical and Machine Learning Techniques in Human Microbiome Studies: Contemporary Challenges and Solutions" (Frontiers in Microbiology 12), on data and methods in microbiome machine learning. The figure is small and its source is given in the caption.
+
+**Teaching cues.** About 30 s; skip otherwise.
+
+:::
+
+## TreeSummarizedExperiment
+
+![](figures/treesummarizedexperiment-structure.png){fig-alt="Structure of the TreeSummarizedExperiment class: assays, row and column data, row and column trees, reference sequence and metadata."}
+
+::: {.notes}
+
+**What to say.** Use it if the audience asks about details of the class: which part stores what, for example that taxonomy sits in row data and sample information in column data.
+
+**Idea of the slide.** A backup slide that shows the structure of the TreeSummarizedExperiment class again (the same figure as in "Organizing microbiome data"): assays, row and column data, row and column trees, reference sequences and metadata.
+
+**Teaching cues.** About 1 min; optional.
+
+:::
+
+## Optimal container for microbiome data integration? {.smaller .scrollable}
+
+Improve interoperability, ensure sustainability.
+
+::::: columns
+::: {.column width="40%"}
+**Multiple assays**\
+seamless interlinking
+
+**Side information**\
+extended capabilities & data types
+
+**Hierarchical data**\
+both samples & features
+
+**Optimized**\
+speed & memory
+
+**Integrated**\
+other applications & frameworks
+:::
+
+::: {.column width="60%"}
+![](figures/ecosystem.png){fig-alt="Standardized data containers are central to the R/Bioconductor ecosystem: nested circles for community, packages and data."}
+:::
+:::::
+
+::: {.notes}
+
+**What to say.**
+
+- **Standardised data containers are central to the ecosystem: data sit within packages, which sit within a community, and the container is the interface that holds them together.**
+- Go through the five requirements and say that the TreeSE and MultiAssayExperiment were designed to meet them.
+
+**Idea of the slide.** The requirements for an optimal container for microbiome data integration, under the headline "improve interoperability, ensure sustainability". Left, five bold items: **Multiple assays** (seamless interlinking), **Side information** (extended capabilities and data types), **Hierarchical data** (both samples and features), **Optimized** (speed and memory), **Integrated** (other applications and frameworks). Right, a figure with nested circles: Data inside Packages inside Community, under the headline "Standardized data containers are central for the R/Bioconductor ecosystem: phyloseq, (Tree)SummarizedExperiment, MultiAssayExperiment". The slide scrolls if it does not fit.
+
+**Teaching cues.** About 2 min. **Heads-up for the teacher:** this slide appears twice in the deck (see the later copy). Transition: "What does data integration need?"
+
+:::
+
+## Data integration in microbiomics {.smaller}
+
+-   Scaling up sample size (cohorts & meta-analyses)
+
+-   Complementary pipelines
+
+-   Alternative experiments (e.g. 16S, metagenome, phylogenetic microarrays)
+
+-   Multiple assays (e.g. counts, relative abundances, clr, phILR)
+
+-   Hierarchies in feature & sample space (phylogenies, nested designs)
+
+-   Cross-kingdom analyses (bacteriome, virome, mykobiome, eukaryome)
+
+-   Multi-omics (taxonomy, function, host)
+
+::: {.notes}
+
+**What to say.**
+
+- **Microbiome studies today combine many sources of data: bigger cohorts, several pipelines, several omic layers.**
+- Each need maps to a feature of the container: multiple assays, alternative experiments, hierarchies, MultiAssayExperiment.
+
+**Idea of the slide.** A list of seven needs of data integration in microbiomics: scaling up sample size (cohorts and meta-analyses); complementary pipelines; alternative experiments (for example 16S, metagenome, phylogenetic microarrays); multiple assays (counts, relative abundances, clr, phILR); hierarchies in feature and sample space (phylogenies, nested designs); cross-kingdom analyses (bacteriome, virome, mycobiome, eukaryome); and multi-omics (taxonomy, function, host).
+
+**Teaching cues.** About 2 min. Ask the audience which of the needs they encounter. Transition: "Back to the optimal container."
+
+:::
+
+## Optimal container for microbiome data integration? {.smaller .scrollable}
+
+Improve interoperability, ensure sustainability.
+
+::::: columns
+::: {.column width="40%"}
+**Multiple assays**\
+seamless interlinking
+
+**Side information**\
+extended capabilities & data types
+
+**Hierarchical data**\
+both samples & features
+
+**Optimized**\
+speed & memory
+
+**Integrated**\
+other applications & frameworks
+:::
+
+::: {.column width="60%"}
+![](figures/ecosystem.png){fig-alt="Standardized data containers are central to the R/Bioconductor ecosystem: nested circles for community, packages and data."}
+:::
+:::::
+
+::: {.notes}
+
+**What to say.** Recap quickly: after the list of needs, the same five requirements are the answer. Go on.
+
+**Idea of the slide.** A repeat of the earlier slide "Optimal container for microbiome data integration?" with the same five items and the same nested-circles figure (Data in Packages in Community).
+
+**Teaching cues.** About 1 min. **Heads-up for the teacher:** this is a duplicate of the earlier slide in the source; skip it if you are short of time. Transition: "Linking multiple omics."
+
+:::
+
+## Linking multiple omics {.smaller}
+
+Taxonomic, metagenomic & functional profiling, host measurements
+
+![](figures/treese-and-multiassayexperiment.png){fig-alt="TreeSummarizedExperiment (taxonomic profiles, multiple assays, alternative experiments, hierarchies) next to MultiAssayExperiment (integrating multiple omics), with schematic structures."}
+
+::: {.notes}
+
+**What to say.**
+
+- **Taxonomic, metagenomic and functional profiling and host measurements are linked by the MultiAssayExperiment,** where each experiment can itself be a TreeSE.
+- In the MAE schematic, subjects and observations are mapped by the sample map.
+
+**Idea of the slide.** The headline "Taxonomic, metagenomic and functional profiling, host measurements" with the figure comparing TreeSummarizedExperiment (taxonomic profiles, multiple assays, alternative experiments, hierarchies, sequence information, experiment metadata) and MultiAssayExperiment (Ramos et al. 2017, integrating multiple omics), with schematic structures of both.
+
+**Teaching cues.** About 1.5 min. Transition: "Open data resources to try it out."
+
+:::
+
+## Open data resources {.smaller}
+
+-   curatedMetagenomicData (Pasolli et al. 2017)
+
+-   EBI MGnify (Mitchell et al. 2020)
+
+-   microbiomeDataSets (Ernst et al. 2020);
+
+-   R package demo data sets
+
+-   Import functions for common formats (Biom, QIIME2, Mothur, phyloseq)
+
+::: {.notes}
+
+**What to say.**
+
+- **There are plenty of open data sets to practise on and to use in your own analysis.**
+- Encourage the audience to try the examples from the OMA book with them.
+
+**Idea of the slide.** The closing list of open data resources: curatedMetagenomicData (Pasolli et al. 2017), EBI MGnify (Mitchell et al. 2020), microbiomeDataSets (Ernst et al. 2020), demo data sets of R packages, and import functions for common formats (BIOM, QIIME 2, mothur, phyloseq).
+
+**Teaching cues.** About 1 min. Invite questions. This is the last slide.
+
+:::

@@ -1,0 +1,207 @@
+---
+title: GuptaA_2019
+subtitle: 'Example data: colorectal cancer gut metagenomes from India'
+title-slide-attributes:
+  data-notes: "Title slide (~1 min). This short deck introduces the GuptaA_2019 example data set: a gut shotgun-metagenome study of colorectal cancer (CRC) in India. It is the data set used in the practice exercises of the other modules (agglomeration, transformation, alpha and beta diversity), so students meet it once here and then reuse it. Plan about 12 minutes in total: the study (2 min), importing the data (3 min), looking at the object (2 min), the samples (2 min), a first composition plot (2 min), then hand-over to the exercises. Learning goal: students know where the data come from, can import the CSV files into a TreeSummarizedExperiment, and know the main limitation of the design (confounding). Next: the study."
+execute:
+  echo: false
+  warning: false
+  message: false
+---
+
+## The study
+
+Gut microbiome of colorectal cancer (CRC) patients in India [@Gupta2019]
+
+-   **30 CRC patients** and **30 healthy controls** from Bhopal and Kerala
+-   Controls from an earlier study of healthy Indians [@Dhakan2019]
+-   Stool shotgun metagenomes, profiles from
+    [curatedMetagenomicData](https://bioconductor.org/packages/curatedMetagenomicData)
+
+::: notes
+
+**What to say.** Set the scene in a few sentences: case-control design, two groups of equal size, stool shotgun metagenomes. The original paper associated the flavonoid-degrading bacterium *Flavonifractor plautii* with CRC in Indian patients. Explain why we use this data set in class: it is small, tidy, has a clear two-group design and, unlike many examples, includes a phylogenetic tree.
+
+**Teaching cues (~2 min).** Likely question: does this show that the bacterium causes cancer? Answer: no. It is an association in a small observational data set, and the design has confounding (see the Samples slide). Another question: why shotgun and not 16S? Answer: shotgun metagenomics gives species-level profiles, whereas 16S usually resolves to genus. Next: how the data are imported.
+
+**Idea of the slide.** It introduces the study behind the data. Gupta et al. (2019) studied the gut microbiome of colorectal cancer patients in India. The data set contains 30 CRC patients and 30 healthy controls, i.e. 60 stool samples in total. The samples come from two Indian locations, Bhopal and Kerala. The controls were taken from an earlier study of healthy Indians (Dhakan et al. 2019), so patients and controls were not sampled in one common study. The samples were sequenced by shotgun metagenomics, and the taxonomic profiles come from the Bioconductor package curatedMetagenomicData (linked on the slide).
+
+:::
+
+## Import the data {.smaller}
+
+Files and import script: [github.com/microbiome/data › GuptaA_2019](https://github.com/microbiome/data/tree/main/GuptaA_2019)
+
+```{r}
+#| label: import
+#| echo: true
+library(mia)
+library(ape)
+
+url <- "https://raw.githubusercontent.com/microbiome/data/main/GuptaA_2019"
+read <- function(f) read.csv(file.path(url, f), row.names = 1)
+
+tse <- TreeSummarizedExperiment(
+    assays  = list(counts = as.matrix(read("taxonomy_abundance.csv"))),
+    rowData = read("taxonomy_table.csv"),
+    colData = read("sample_metadata.csv"),
+    rowTree = read.tree(file.path(url, "phylogeny.tree"))
+)
+```
+
+::: notes
+
+**Idea of the slide.** It shows how the data files are turned into one analysis object. The link points to the public GitHub repository microbiome/data, folder GuptaA_2019, which contains the files and the import script. The code reads four files over the web: a count table (taxonomy_abundance.csv), a taxonomy table (taxonomy_table.csv), sample metadata (sample_metadata.csv) and a phylogenetic tree (phylogeny.tree).
+
+**Code, line by line.** `library(mia)` and `library(ape)` load the container package and the package that reads trees. `url` is the base address of the data folder. `read()` is a small helper: it reads a CSV file from that folder and uses the first column as row names. `TreeSummarizedExperiment()` then combines the pieces: the counts are converted to a matrix and become the assay named counts; the taxonomy table becomes rowData (one row per feature); the sample metadata becomes colData (one row per sample); and the tree is attached as rowTree. The row names of the tables must match the rows and columns of the count table.
+
+**What to expect.** No printed output; a `tse` object appears in the workspace.
+
+**Teaching cues (~3 min).** Demo: run the chunk live. It needs internet access; if the network is down, download the files from the linked GitHub folder first and point `url` to the local folder. Say that the same files can be read from a local folder. Mention that the repository's import.R also reads pathway abundances into a MultiAssayExperiment. Likely question: why not just download the data with curatedMetagenomicData? Answer: this way students see how the pieces of a TreeSummarizedExperiment are put together. Next: print the object.
+
+:::
+
+## The data object {.smaller}
+
+```{r}
+#| label: object
+#| echo: true
+tse
+```
+
+::: notes
+
+**What to say.** The key message is where things live: **abundances in assays, feature information (taxonomy) in rowData, sample information (metadata) in colData, the tree in rowTree.** If students understand this layout, every later module is easier.
+
+**Teaching cues (~2 min).** Ask students to find where the metadata live (colData) and where the taxonomy lives (rowData). Likely question: why are altExps and reducedDims empty? Answer: nothing has been computed yet; agglomeration results (altExps) and ordinations (reducedDims) will be stored there later. Next: who the samples are.
+
+**Idea of the slide.** It prints the TreeSummarizedExperiment that was just built, as a map of the container. Reading the printout from top to bottom: `dim` gives the size, here 308 features (rows) and 60 samples (columns). `assays` lists one assay, counts. `rownames`/`rowData` describe the features: the taxonomic ranks from superkingdom down to species. `colData` holds 27 sample variables, for example study condition, location, age and gender. `rowTree` shows one phylogenetic tree with 10,430 leaves, many more than the 308 features, so the tree is larger than the feature set. `altExps` and `reducedDims` are empty. The row names are species names such as species-Escherichia_coli.
+
+:::
+
+
+## Samples
+
+::: columns
+::: {.column width="50%"}
+```{r}
+#| label: tab-cohort
+tab <- table(tse$study_condition, tse$location)
+rownames(tab) <- c("Control", "CRC")
+knitr::kable(tab)
+```
+:::
+
+::: {.column width="50%"}
+```{r}
+#| label: tab-sex
+tab <- table(tse$study_condition, tse$gender)
+rownames(tab) <- c("Control", "CRC")
+colnames(tab) <- c("Female", "Male")
+knitr::kable(tab)
+```
+:::
+:::
+
+Age `r min(tse$age)`–`r max(tse$age)` years (median `r median(tse$age)`);
+CRC stage, location and TNM available for patients.
+
+::: callout-warning
+Location and study are partly confounded with disease status: most controls come from Bhopal, and controls and patients come from different studies.
+:::
+
+::: notes
+
+**What to say.** The important part is the warning box: **location and study are partly confounded with disease status.** Almost all controls (26 of 30) come from Bhopal, whereas patients are split evenly, and controls and patients come from different studies (different sampling, DNA extraction and sequencing runs are possible). So a difference between CRC and controls can partly reflect location or study, not cancer. Confounding is a design problem that no statistical test can fully remove.
+
+**Teaching cues (~2 min).** Ask students: what does this mean for interpreting a difference between CRC and control? Collect answers, then stress that results from this data set are for practising methods, not for biological conclusions. Next: a first look at the community composition.
+
+**Idea of the slide.** It describes the study population with two cross-tables and a short text. The left table counts samples by condition (Control, CRC) and location (Bhopal, Kerala): controls are 26 Bhopal and 4 Kerala, patients 15 and 15. The right table counts samples by condition and gender: 18 female and 12 male controls, 12 female and 18 male patients, so the sexes are also somewhat unbalanced between groups. Below, the text gives the age range and median, computed from the data, and notes that CRC stage, location and TNM classification are available for patients only.
+
+**How to read the tables.** Rows are the two groups; columns are the levels of the second variable; each cell is a number of samples. Look for imbalance: a perfectly balanced design would have similar proportions in each column.
+
+:::
+
+
+## Composition at a glance
+
+```{r}
+#| label: phyla
+#| fig-width: 9
+#| fig-height: 4.2
+#| fig-alt: "Stacked bar chart of phylum-level relative abundance for each of the 60 samples, split into control and CRC groups, with the five most abundant phyla coloured and the rest grouped as Other."
+library(ggplot2)
+
+tse_phylum <- agglomerateByRank(tse, rank = "phylum")
+tse_phylum <- transformAssay(tse_phylum, method = "relabundance")
+
+df <- meltSE(tse_phylum, assay.type = "relabundance",
+             add.col = "study_condition")
+top <- names(sort(rowMeans(assay(tse_phylum, "relabundance")),
+                  decreasing = TRUE))[1:5]
+df$phylum <- ifelse(df$FeatureID %in% top, as.character(df$FeatureID), "Other")
+df$phylum <- factor(df$phylum, levels = c(top, "Other"))
+df$study_condition <- factor(df$study_condition,
+                             levels = c("control", "CRC"),
+                             labels = c("Control", "CRC"))
+
+ggplot(df, aes(x = SampleID, y = relabundance, fill = phylum)) +
+    geom_col(width = 1) +
+    facet_grid(~ study_condition, scales = "free_x", space = "free_x") +
+    scale_fill_manual(values = c("#1a81a9", "#87b13f", "#f2b134",
+                                 "#e76f51", "#6a4c93", "grey75")) +
+    scale_y_continuous(labels = scales::percent, expand = c(0, 0)) +
+    labs(x = "Samples", y = "Relative abundance", fill = "Phylum") +
+    theme_minimal(base_size = 15) +
+    theme(axis.text.x = element_blank(), panel.grid = element_blank())
+```
+
+::: notes
+
+**What to say.** In both groups Bacteroidota (blue) dominates most samples, with Firmicutes (green) often second. Individual samples differ a lot. A few CRC samples are dominated by Proteobacteria (yellow) or Actinobacteria (orange), and Verrucomicrobia (purple) is visible in several CRC samples, but with this much sample-to-sample variation no simple group difference can be concluded by eye. **This plot is descriptive, it is not a test.** Relative abundances are compositional (they sum to 1), so a rise in one phylum implies a fall in others.
+
+**Code behind it (not shown).** The data are agglomerated to phylum with `agglomerateByRank()`, transformed to relative abundance with `transformAssay()`, melted into a long table with `meltSE()` and drawn with ggplot2 `geom_col()` and `facet_grid()`.
+
+**Teaching cues (~2 min).** Likely question: why only five phyla? Answer: readability; more colours would be unreadable. Next: the exercises.
+
+**Idea of the slide.** A stacked bar chart of the community composition at phylum level. Each thin bar is one of the 60 samples (x axis, sample names are hidden). The height of each bar is 100 %, and the coloured segments show the relative abundance (y axis, percent) of the five most abundant phyla, with all other phyla grouped as Other (grey). The plot is split into two panels, Control and CRC.
+
+**How to read it.** Compare the colours of a bar across samples: a sample with a large blue segment is dominated by that phylum. Look at the variation between bars within a panel, and then ask whether the two panels look different on average.
+
+:::
+
+
+## Try it
+
+Practise the workflow on this data set:
+
+-   [Agglomeration](agglomeration.html)
+-   [Transformation](transformation.html)
+-   [Alpha diversity](alpha-diversity.html)
+    and [beta diversity](beta-diversity.html):
+    do CRC patients and controls differ?
+
+::: notes
+
+**What to say.** Students should apply the workflow they have learnt: agglomerate to a rank, transform the counts, compute alpha diversity and test the difference between groups, then compute beta diversity and ordinate. Remind them of the confounding warning when they interpret results: any difference may reflect location or study as well as disease, and with 60 samples power is limited.
+
+**Idea of the slide.** It hands over to practice. The four links lead to the modules where this data set is reused: Agglomeration, Transformation, Alpha diversity and Beta diversity. The guiding question is the one on the slide: do CRC patients and controls differ?
+
+**Teaching cues.** Check beforehand that the links open. Allow the time set by the course schedule and walk around. Likely question: which method is right? Answer: there is no single right one; state the choices and justify them. Close by asking groups what they found.
+
+:::
+
+
+## References
+
+::: {#refs}
+:::
+
+::: notes
+
+**What to say.** No talking needed. Point students to the papers for sampling, sequencing and clinical details, and mention that the data can also be found through curatedMetagenomicData. Ask for questions (~1 min) before moving to the exercises.
+
+**Idea of the slide.** The reference list for the two studies behind the data: Gupta et al. 2019 (the CRC study) and Dhakan et al. 2019 (the healthy Indian controls).
+
+:::
+

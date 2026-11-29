@@ -1,0 +1,702 @@
+---
+date: "2024-12"
+date-format: "MMMM YYYY"
+title: Orchestrating Microbiome Analysis with Bioconductor
+title-slide-attributes:
+  data-notes: "**What to say:** welcome the audience and give the storyline in one sentence: from the project, to the shared data container, to the microbiome tools built on it. The audience is expected to know R but not necessarily Bioconductor, so avoid jargon without definition. Title slide, ~30 s. **Idea of the slide:** the opening of a short webinar (December 2024), \"Orchestrating Microbiome Analysis with Bioconductor\". The talk introduces three things in order: the Bioconductor project, the SummarizedExperiment family of data containers, and the mia ecosystem together with the OMA book for microbiome analysis. Plan about 15 minutes plus questions. **Heads-up for the teacher:** several charts (package counts, SummarizedExperiment pie chart, mia download rank) are generated live from Bioconductor data when the slides are built, so numbers may differ slightly from older versions of the slides and from what you remember; read the numbers off the slide. Next: the outline."
+---
+
+```{r}
+#| label: slide
+#| include: false
+source("../R/live.R")
+```
+
+## Outline
+
+![](figures/BioconductorSticker1.png){fig-alt="Bioconductor sticker" fig-align="center" width="30%"}
+![](figures/old_mia_logo.png){fig-alt="mia logo" fig-align="center" width="30%"}
+
+::: notes
+
+**What to say:** give the plan out loud: first what Bioconductor is, then data containers (SummarizedExperiment and its extension TreeSummarizedExperiment), then the mia ecosystem and the OMA book where participants can learn more.
+
+~30 s.
+
+**Idea of the slide:** an outline slide that contains only two pictures, the Bioconductor sticker and the (old) mia logo; there is no text list. They stand for the two halves of the talk: the Bioconductor project with its data containers, and mia, the microbiome toolkit that builds on them.
+
+**Teaching cues:** keep to 30 seconds, no questions yet. Optionally ask who has used Bioconductor, to calibrate. Next: what is Bioconductor?
+
+:::
+
+## Bioconductor
+
+- Community-driven open-source project
+
+1. Training programs & workshops
+2. Conferences & community support
+3. Bioinformatics software
+
+![](figures/bioconductor_logo_rgb.jpg){fig-alt="Bioconductor logo." fig-align="right" width=10%}
+
+::: notes
+
+**What to say:** **Bioconductor is a project and a community, not only a package repository.** Software is only one of three pillars. It is open source, and anyone may contribute packages.
+
+~1.5 min.
+
+**Idea of the slide:** a definition of Bioconductor. It is a community-driven open-source project with three pillars (numbered list): (1) training programmes and workshops, (2) conferences and community support (annual conference, support site and chat), and (3) bioinformatics software, which is the R packages the project is best known for. The logo at the bottom right is just the project logo.
+
+**Teaching cues:** a likely question: how is it different from CRAN? Short answer: Bioconductor packages are focused on biological data, are reviewed by the Bioconductor team on submission, must have documentation and tests, and share common data structures; this is expanded on the next slide. Next: the software.
+
+:::
+
+## Software
+
+- ~2,300 R packages
+- Review, testing, documentation
+
+```{r}
+#| label: bioc_packages
+#| fig-width: 8
+#| fig-height: 3.4
+#| fig-alt: "Stacked area chart of the number of Bioconductor packages over time, by field (genomics, transcriptomics, microbiome and others)."
+#| eval: true
+
+# Get packages and info based on their BiocViews
+pkgs <- live_bioc_pkg_list()
+#
+pkgs[["SE"]] <- sapply(pkgs$Depends, function(x) any(grepl("summarizedexperiment", x, ignore.case = TRUE)) )
+fields <- sapply(pkgs$biocViews, function(x){
+    field <- "Other"
+    if( any(grepl("genomic|genetic|gene|genom|DNA", x, ignore.case = TRUE)) ){
+        field <- "Genomics"
+    }
+    if( any(grepl("proteomics|protein", x, ignore.case = TRUE)) ){
+        field <- "Proteomics"
+    }
+    if( any(grepl("metabolomics|metabolome|metabolite|Lipidom|massspectro", x, ignore.case = TRUE)) ){
+        field <- "Metabolomics"
+    }
+    if( any(grepl("transcripto|RNA-seq|RNA", x, ignore.case = TRUE)) ){
+        field <- "Transcriptomics"
+    }
+    if( any(grepl("immuno", x, ignore.case = TRUE)) ){
+        field <- "Immunology"
+    }
+    if( any(grepl("cytom", x, ignore.case = TRUE)) ){
+        field <- "Cytometrics"
+    }
+    if( any(grepl("microarray|chip", x, ignore.case = TRUE)) ){
+        field <- "Microarray"
+    }
+    if( any(grepl("single-cell|singlecell", x, ignore.case = TRUE)) ){
+        field <- "Single-cell"
+    }
+    if( any(grepl("metagenom|microbiome|16S|microbiota|amplicon|shotgun|microb|metatranscript|metametabolo|metaproteo", x, ignore.case = TRUE)) ){
+        field <- "Microbiome"
+    }
+    return(field)
+})
+pkgs[["Field"]] <- fields
+pkgs[pkgs[["Package"]] %in% c("mia", "miaViz", "miaSim", "iSEEtree", "HoloFoodR", "MGnifyR"), "Field"] <- "Microbiome"
+# Get download stats 
+df <- live_bioc_download_stats()
+# Subset to include only packages which BiocView we have
+df <- df[df$Package %in% pkgs$Package, ]
+# submitted <- BiocPkgTools::firstInBioc(df)
+# df <- df[df$Package %in% pkgs$Package, ] # Take into account only current packages
+pkgs <- pkgs[, c("Package", "SE", "Field")]
+# Get table that shows which package is available in each date
+dates <- df$Date |> unique()
+dates <- dates[ dates < lubridate::floor_date(Sys.time(), "month") ]
+available <- lapply(dates, function(date){
+    temp <- df[df[["Date"]] == date, ]
+    temp <- temp[match(unique(df$Package), temp$Package), ]
+    temp <- temp[["Nb_of_distinct_IPs"]] > 0 | temp[["Nb_of_downloads"]] > 0
+    temp[is.na(temp)] <- FALSE
+    temp <- as.numeric(temp)
+    return(temp)
+})
+available <- do.call(cbind, available) |> as.data.frame()
+rownames(available) <- unique(df$Package)
+colnames(available) <- dates
+#
+ind <- pkgs[match(unique(df$Package), pkgs$Package), "Field"][[1]]
+pkgs_date <- rowsum(available, group = ind)
+# Put into long format
+library(tidyverse)
+pkgs_date <- pkgs_date %>%
+    rownames_to_column("Field") %>%
+    pivot_longer(
+        cols = colnames(pkgs_date)[ !colnames(pkgs_date) %in% c("Field")], 
+        names_to = "Date",
+        values_to = "N"
+    )
+pkgs_date[["Date"]] <- as.Date(pkgs_date[["Date"]])
+
+# Create a plot that shows number of package through date
+p1 <- ggplot(pkgs_date, aes(x = Date, y = N, fill = Field)) +
+    geom_area() + theme_classic() + scale_fill_brewer(palette = "Paired") +
+    labs(x = "Year", y = "Number of packages")
+p1
+```
+
+::: notes
+
+**What to say:** **the project has grown steadily over time and covers many fields, including the microbiome.** The review process is the reason why packages work together and are documented.
+
+~2 min.
+
+**Idea of the slide:** quality and scale of the Bioconductor software. The bullets say that there are roughly 2,300 R packages and that all of them go through review, testing and documentation. The chart is a stacked area plot: the x axis is time (year), the y axis is the number of packages available at each date, and the colours split the packages by field (genomics, transcriptomics, proteomics, metabolomics, immunology, single-cell, microbiome, other and so on). Fields are assigned by keyword matching on the packages' tags (BiocViews), and availability at a date is inferred from download statistics, so treat the split as approximate. The chart is drawn live from Bioconductor data when the slides are built.
+
+**Teaching cues:** let people look at the chart for a few seconds, then point out the overall rise and the microbiome band. Do not quote exact numbers unless they are read off the slide. Next: what holds it all together, the data container.
+
+:::
+
+## Data containers form the core {.smaller}
+
+```{r}
+#| label: data_container
+#| fig-alt: "Three nested ellipses labelled data container (inner), methods and community (outer)."
+
+# Load libraries
+library(ggplot2)
+library(ggforce)
+
+# Adjusting the text positions for better alignment
+ellipse_data <- data.frame(
+    x = c(0, 0, 0),         # Centers of ellipses
+    y = c(2, 1, 0),         # Centers of ellipses
+    a = c(4, 3, 2),         # Widths of ellipses
+    b = c(3, 2, 1),         # Heights of ellipses
+    label = c("COMMUNITY", "METHODS", "DATA CONTAINER"),  # Labels for each ellipse
+    label_y = c(4, 1.75, 0) # Adjusted vertical positions for labels
+)
+
+# Plot with adjusted labels
+ggplot() +
+    geom_ellipse(data = ellipse_data, 
+                 aes(x0 = x, y0 = y, a = a, b = b, angle = 0),
+                 color = "darkgreen", fill = "grey90", alpha = 0.7) +
+    geom_text(data = ellipse_data, 
+              aes(x = x, y = label_y, label = label), 
+              size = 5, fontface = "bold") +
+    coord_fixed() +
+    theme_void()
+```
+
+::: notes
+
+**What to say:** **a common data container is what lets packages from different developers work together**, because they all know where to find the counts, the sample data and the feature data. Without it, every package needs its own conversions.
+
+~2 min.
+
+**Idea of the slide:** a schematic of the central idea of the talk, drawn in R as three nested ellipses. The innermost is "data container", around it "methods", and the outermost is "community". A shared data container is the foundation; analysis methods (packages) are built on top of it; and the community develops and uses those methods.
+
+**Teaching cues:** ask the audience what happens when every tool uses its own data format (answer: much time is lost converting, errors, no interoperability). Next: a picture of that problem.
+
+:::
+
+##
+
+```{r}
+#| label: pages_and_book
+#| fig-alt: "A pile of loose papers, an arrow, and a well-organised book labelled data container."
+
+library(magick)
+
+img1 <- image_read("figures/pile_of_papers.webp")
+img2 <- image_read("figures/book.webp")
+arrow <- image_blank(width = 500, height = 1000, color = "none") %>%
+  image_annotate("→", size = 200, gravity = "center", color = "black")
+
+# Combine images with the arrow
+final_image <- image_append(c(img1, arrow, img2), stack = FALSE)
+
+# Display the final image
+final_image
+```
+
+::: notes
+
+**What to say:** data containers organise data in a standard way so that everything belonging together stays together and is easy to find.
+
+~1 min.
+
+**Idea of the slide:** a visual metaphor with three parts: a pile of loose papers on the left, an arrow, and a neat, well-organised book on the right (labelled data container in the alt text). The loose papers are the separate files and tables we typically have; the book is the same information put into one structure.
+
+**Teaching cues:** keep it short, 1 minute; this is a pause for the audience, not a technical slide. Next: the same idea with real data.
+
+:::
+
+##
+
+```{r}
+#| label: data_and_data_container
+#| fig-alt: "Unorganised data tables, an arrow, and the structure of a SummarizedExperiment data container."
+
+library(magick)
+
+img1 <- image_read("figures/unorganized_data.webp")
+img2 <- image_read("figures/SE.png")
+img2 <- image_scale(img2, "200%")  # This will make img2 twice as big
+arrow <- image_blank(width = 500, height = 1000, color = "none") %>%
+  image_annotate("→", size = 200, gravity = "center", color = "black")
+
+# Combine images with the arrow
+final_image <- image_append(c(img1, arrow, img2), stack = FALSE)
+
+# Display the final image
+final_image
+```
+
+::: notes
+
+**What to say:** point at the parts of the object: the assays (one or more tables of measurements), the row data (information about features), the column data (information about samples) and the metadata. **Rows are features and columns are samples, and the object keeps them aligned.**
+
+~1 min.
+
+**Idea of the slide:** the metaphor made concrete. On the left are unorganised data tables (for example a count table and separate metadata tables), then an arrow, and on the right the structure of a SummarizedExperiment object.
+
+**Teaching cues:** no demo. A question might be whether this is only for microbiome data. No: the container is used for many data types, which the next slide shows. Next: SummarizedExperiment in more detail.
+
+:::
+
+## SummarizedExperiment
+
+- Most common data container
+- Optimized for biological data
+- Extended to different purposes
+
+```{r}
+#| label: se_field
+#| fig-width: 6
+#| fig-height: 3.4
+#| fig-alt: "Pie chart of the number of SummarizedExperiment-based Bioconductor packages by field."
+#| fig-align: "right"
+#| eval: true
+
+# Get packages and info based on their BiocViews
+pkgs <- live_bioc_pkg_list()
+#
+pkgs[["SE"]] <- sapply(pkgs$Depends, function(x) any(grepl("summarizedexperiment", x, ignore.case = TRUE)) )
+pkgs <- pkgs[pkgs[["SE"]], ]
+fields <- sapply(pkgs$biocViews, function(x){
+    field <- "Other"
+    if( any(grepl("genomic|genetic|gene|genom|DNA", x, ignore.case = TRUE)) ){
+        field <- "Genomics"
+    }
+    if( any(grepl("proteomics|protein", x, ignore.case = TRUE)) ){
+        field <- "Proteomics"
+    }
+    if( any(grepl("metabolomics|metabolome|metabolite|Lipidom|massspectro", x, ignore.case = TRUE)) ){
+        field <- "Metabolomics"
+    }
+    if( any(grepl("transcripto|RNA-seq|RNA", x, ignore.case = TRUE)) ){
+        field <- "Transcriptomics"
+    }
+    if( any(grepl("immuno", x, ignore.case = TRUE)) ){
+        field <- "Immunology"
+    }
+    if( any(grepl("cytom", x, ignore.case = TRUE)) ){
+        field <- "Cytometrics"
+    }
+    if( any(grepl("microarray|chip", x, ignore.case = TRUE)) ){
+        field <- "Microarray"
+    }
+    if( any(grepl("single-cell|singlecell", x, ignore.case = TRUE)) ){
+        field <- "Single-cell"
+    }
+    if( any(grepl("metagenom|microbiome|16S|microbiota|amplicon|shotgun|microb|metatranscript|metametabolo|metaproteo", x, ignore.case = TRUE)) ){
+        field <- "Microbiome"
+    }
+    return(field)
+})
+pkgs[["Field"]] <- fields
+pkgs[pkgs[["Package"]] %in% c("mia", "miaViz", "miaSim", "iSEEtree", "HoloFoodR", "MGnifyR"), "Field"] <- "Microbiome"
+#
+se_pkgs <- data.frame(table(pkgs$Field))
+colnames(se_pkgs) <- c("Field", "N")
+#
+library(tidyverse)
+library(ggrepel)
+df2 <- se_pkgs %>% 
+  mutate(csum = rev(cumsum(rev(N))), 
+         pos = N/2 + lead(csum, 1),
+         pos = if_else(is.na(pos), N/2, pos))
+#
+ggplot(se_pkgs, aes(x = "" , y = N, fill = fct_inorder(Field))) +
+  geom_col(width = 1, color = 1) +
+  coord_polar(theta = "y") +
+  scale_fill_brewer(palette = "Paired") +
+  geom_label_repel(data = df2, aes(y = pos, label = N), size = 4.5, nudge_x = 1, show.legend = FALSE) +
+  guides(fill = guide_legend(title = "Field")) +
+  theme_void()
+```
+
+::: notes
+
+**What to say:** **SummarizedExperiment is a widely adopted standard, so building microbiome tools on it gives interoperability with a very large set of other packages.** Read out which fields are the biggest slices from the actual chart.
+
+~2 min.
+
+**Idea of the slide:** the main facts about SummarizedExperiment: it is the most common data container in Bioconductor, optimised for biological data, and extended to different purposes. The pie chart shows the Bioconductor packages that depend on SummarizedExperiment, split by field (genomics, transcriptomics, microbiome and so on; the colours follow the legend and the labels give the package counts). It is generated live and the field assignment is by keyword matching, so it is approximate.
+
+**Teaching cues:** ask the audience to spot the biggest slice. Next: the structure of the object.
+
+:::
+
+##
+
+![](figures/SE.png){fig-alt="SummarizedExperiment class" fig-align="center" width=10%}
+
+::: notes
+
+**What to say:** **rows are features, columns are samples**, and all parts stay aligned when the object is subset: if you pick samples, the assays and sample data are cut consistently. Mention that more than one assay can be stored (for example raw counts and relative abundance), each with the same dimensions.
+
+~1.5 min.
+
+**Idea of the slide:** a single diagram of SummarizedExperiment (shown small, centred). It has: one or more assays (matrices of measurements, rows = features, columns = samples), row data (a table describing the features), column data (a table describing the samples) and metadata (free-form information about the whole experiment).
+
+**Teaching cues:** zoom in on the image if it looks small. A likely question: where do I put the taxonomy? In the row data. Next: is it the optimal container for microbiome data?
+
+:::
+
+## Optimal container for microbiome data? {auto-animate=true}
+
+::: notes
+
+**What to say:** pose the question to the audience: what would an ideal container for microbiome data need to offer? Pause and let people answer before you reveal the first requirement.
+
+~15 s.
+
+**Idea of the slide:** the first step of an auto-animated build, showing only the title question "Optimal container for microbiome data?". The list appears one bullet at a time over the next slides.
+
+**Teaching cues:** 15 seconds to a minute depending on the audience; this is the discussion moment. Next: the first requirement.
+
+:::
+
+## Optimal container for microbiome data? {auto-animate=true}
+
+- **Multiple assays**: seamless interlinking
+
+::: notes
+
+**What to say:** microbiome data often come in several versions of the same table, for example raw counts, relative abundances and transformed values, or different taxonomic levels. They should live in one object, linked by the same samples and features. **Multiple assays, seamlessly interlinked.**
+
+~30 s.
+
+**Idea of the slide:** the first requirement, multiple assays with seamless interlinking.
+
+**Teaching cues:** do not linger. Next: hierarchy.
+
+:::
+
+## Optimal container for microbiome data? {auto-animate=true}
+
+- **Multiple assays**: seamless interlinking
+- **Hierarchical data**: supporting samples & features
+
+::: notes
+
+**What to say:** features (taxa) are related by a taxonomy and sometimes a phylogenetic tree, and samples can also be grouped, for example by study design or similarity. The container should store these hierarchies so that analyses can use them, for example agglomerating to genus level or phylogeny-based distances.
+
+~30 s.
+
+**Idea of the slide:** the second requirement, hierarchical data supporting both samples and features.
+
+**Teaching cues:** short. Next: side information.
+
+:::
+
+## Optimal container for microbiome data? {auto-animate=true}
+
+- **Multiple assays**: seamless interlinking
+- **Hierarchical data**: supporting samples & features
+- **Side information**: extended capabilities & data types
+
+::: notes
+
+**What to say:** besides the main tables, microbiome work needs extra information, for example reference sequences, dimension reduction results such as ordination coordinates, and alternative experiments (other data types measured on the same samples). **The container should be extensible.**
+
+~30 s.
+
+**Idea of the slide:** the third requirement, side information with extended capabilities and data types.
+
+**Teaching cues:** short. Next: efficiency.
+
+:::
+
+## Optimal container for microbiome data? {auto-animate=true}
+
+- **Multiple assays**: seamless interlinking
+- **Hierarchical data**: supporting samples & features
+- **Side information**: extended capabilities & data types
+- **Optimized**: for speed & memory
+
+::: notes
+
+**What to say:** microbiome data sets are often large and sparse (most counts are zero), so efficient storage, for example sparse matrices, matters, as does fast subsetting.
+
+~30 s.
+
+**Idea of the slide:** the fourth requirement, optimised for speed and memory.
+
+**Teaching cues:** short. Next: integration.
+
+:::
+
+## Optimal container for microbiome data? {auto-animate=true}
+
+- **Multiple assays**: seamless interlinking
+- **Hierarchical data**: supporting samples & features
+- **Side information**: extended capabilities & data types
+- **Optimized**: for speed & memory
+- **Integrated**: with other applications & frameworks
+
+::: notes
+
+**What to say:** the container should work with the wider R ecosystem (for example plotting and statistics packages and interactive tools) and not be a dead end.
+
+~30 s.
+
+**Idea of the slide:** the fifth requirement, integration with other applications and frameworks.
+
+**Teaching cues:** short. Next: the summary of the five requirements.
+
+:::
+
+## Optimal container for microbiome data? {auto-animate=true}
+
+- **Multiple assays**: seamless interlinking
+- **Hierarchical data**: supporting samples & features
+- **Side information**: extended capabilities & data types
+- **Optimized**: for speed & memory
+- **Integrated**: with other applications & frameworks
+
+
+_Reduce overlapping efforts, improve interoperability, ensure sustainability._
+
+::: notes
+
+**What to say:** **read the five requirements and the take-home line.** The point is that a shared standard avoids every developer reinventing the same data structure, lets tools work together, and keeps software maintainable over the long term.
+
+~1 min.
+
+**Idea of the slide:** all five requirements together (multiple assays, hierarchical data, side information, optimisation for speed and memory, integration) and an italic take-home line: reduce overlapping efforts, improve interoperability, ensure sustainability.
+
+**Teaching cues:** ask: which container meets these? That leads to the next slide.
+
+:::
+
+## TreeSummarizedExperiment
+
+- Extension to SummarizedExperiment
+- Optimal for microbiome data
+- Links microbiome field to larger SummarizedExperiment family
+
+::: notes
+
+**What to say:** **TreeSE keeps everything that SummarizedExperiment offers and adds hierarchical information (trees).** So tools written for SummarizedExperiment also work on it.
+
+~1.5 min.
+
+**Idea of the slide:** the answer to the question: TreeSummarizedExperiment (TreeSE), an extension of SummarizedExperiment. It is optimal for microbiome data and links the microbiome field to the larger SummarizedExperiment family.
+
+**Teaching cues:** a likely question: can I still use SummarizedExperiment tools on it? Yes, it inherits from the class. Next: the two structures side by side.
+
+:::
+
+##
+
+![](figures/SE.png){fig-alt="SummarizedExperiment class" fig-align="center" width=10%}
+
+::: notes
+
+**What to say:** remind the audience of the parts: assays, row data, column data and metadata.
+
+~30 s.
+
+**Idea of the slide:** the SummarizedExperiment diagram again, shown on purpose as a reference for comparison with the next slide.
+
+**Teaching cues:** go on quickly. Next: the TreeSummarizedExperiment diagram.
+
+:::
+
+## 
+
+![](figures/TreeSE.png){fig-alt="TreeSummarizedExperiment class" fig-align="center" width=10%}
+
+::: notes
+
+**What to say:** **what is new compared with the previous slide are the trees and the links to them.** The row tree typically holds a phylogeny or taxonomy of the features, the column tree a hierarchy over samples.
+
+~1.5 min.
+
+**Idea of the slide:** the TreeSummarizedExperiment structure. The labelled parts in the figure are: row data and column data (tables describing features and samples), assays (one or more matrices), metadata, plus the new parts. The new parts are rowLinks and colLinks, which link rows and columns to nodes in the trees, and the rowTree and colTree themselves (the dendrogram-like structures), accessed with functions such as rowTree(tse) and colTree(tse). Coloured circles and triangles in the figure show how rows (entities) and columns (samples) map to leaves of the trees.
+
+**Teaching cues:** switch back and forth between this and the previous slide to show what was added. Next: the mia package.
+
+:::
+
+## MIcrobiome Analysis (mia)
+
+```{r}
+#| label: mia_stats
+#| eval: true
+
+df <- live_bioc_download_stats()
+df <- as.data.frame(df)
+df <- df[df[["Date"]] >= lubridate::floor_date(Sys.time(), "year"), ]
+df <- rowsum(df[, "Nb_of_downloads"], df$Package)
+pkgs <- live_bioc_pkg_list()
+df <- df[match(pkgs[["Package"]], rownames(df)), , drop = FALSE]
+df <- df[order(df[, 1], decreasing = TRUE), ,  drop = FALSE]
+perc <- paste0(round(which(rownames(df) == "mia") / nrow(df), 3)*100, "%")
+
+```
+
+- Microbiome data science in SummarizedExperiment ecosystem
+- Distributed through several R packages
+- mia package top `r if(exists("perc")) perc else "*ERROR*"` Bioconductor downloads
+
+![](figures/old_mia_logo.png){fig-alt="mia logo." fig-align="right" width=10%}
+
+::: notes
+
+**What to say:** **mia provides the methods (import, transformation, diversity, ordination and so on) for TreeSE objects.** The download figure shows that it is widely used; read the percentage off the slide.
+
+**Heads-up for the teacher:** if the slide shows "ERROR" in the third bullet, the download statistics could not be fetched; skip that bullet.
+
+~1.5 min.
+
+**Idea of the slide:** introduction of mia (MIcrobiome Analysis). The bullets say: it brings microbiome data science to the SummarizedExperiment ecosystem; it is distributed through several R packages; and the mia package is in the top x percent of Bioconductor downloads. The percentage is computed at build time from Bioconductor download statistics for the current year (the package's rank among all packages divided by their number), so it changes with each build and is shown as ERROR if the live data could not be fetched.
+
+**Teaching cues:** no demo. Next: the ecosystem around mia.
+
+:::
+
+## Community-driven ecosystem of tools {.smaller}
+
+::: columns
+::: {.column width="70%"}
+
+- [mia](https://bioconductor.org/packages/release/bioc/html/mia.html) (Data analysis)
+- [miaViz](https://bioconductor.org/packages/release/bioc/html/miaViz.html) (Visualization)
+- [miaSim](https://bioconductor.org/packages/release/bioc/html/miaSim.html) (Simulation)
+- [miaTime](https://github.com/microbiome/miaTime) (Time series analysis)
+- [miaDash](https://miadash-microbiome.2.rahtiapp.fi/) (Graphical user interface)
+- [iSEEtree](https://bioconductor.org/packages/release/bioc/html/iSEEtree.html) (Interactive visualization)
+- [Expanded by independent developers](https://microbiome.github.io/OMA/docs/devel/pages/miaverse.html#sec-packages)
+
+:::
+
+::: {.column width="30%"}
+
+![](figures/old_mia_logo.png){fig-alt="mia logo." width=30%} ![](https://raw.githubusercontent.com/EBI-Metagenomics/MGnifyR/refs/heads/devel/man/figures/mgnifyr_logo.png){fig-alt="MGnifyR logo." width=30%}
+![](https://raw.githubusercontent.com/EBI-Metagenomics/HoloFoodR/refs/heads/devel/man/figures/holofoodr_logo.png){fig-alt="HoloFoodR logo." width=30%}
+![](https://raw.githubusercontent.com/Bioconductor/BiocStickers/refs/heads/devel/iSEE/iSEE.png){fig-alt="iSEE logo." width=30%}
+![](https://raw.githubusercontent.com/Bioconductor/BiocStickers/refs/heads/devel/MultiAssayExperiment/MultiAssayExperiment.png){fig-alt="MAE logo." width=30%}
+![](https://raw.githubusercontent.com/Bioconductor/BiocStickers/refs/heads/devel/SummarizedExperiment/SummarizedExperiment.png){fig-alt="SE logo." width=30%}
+![](https://raw.githubusercontent.com/Bioconductor/BiocStickers/refs/heads/devel/SingleCellExperiment/SingleCellExperiment.png){fig-alt="SCE logo." width=30%}
+![](https://raw.githubusercontent.com/Bioconductor/BiocStickers/refs/heads/devel/scater/scater.png){fig-alt="scater logo." width=30%}
+![](https://pbs.twimg.com/media/FDNU5KgWYAcnU8w.jpg){fig-alt="benchdamic logo." width=30%}
+![](https://stefpeschel.de/media/logos/NetCoMi_Logo.svg){fig-alt="netcomi logo." width=30%}
+:::
+
+:::
+
+::: notes
+
+**What to say:** **the ecosystem is community-driven, with many developers contributing packages that all use the same container.** Explain in one sentence each what the tool families do. Mention that MGnifyR and HoloFoodR bring public data from EBI resources into R.
+
+~2 min.
+
+**Idea of the slide:** the community ecosystem of tools. The left column lists: mia (data analysis), miaViz (visualisation), miaSim (simulation), miaTime (time series analysis), miaDash (graphical user interface), iSEEtree (interactive visualisation), and packages expanded by independent developers (link to the OMA list). The right column shows package logos: mia, MGnifyR, HoloFoodR, iSEE, MultiAssayExperiment, SummarizedExperiment, SingleCellExperiment, scater, benchdamic and NetCoMi, which are related or interoperable tools.
+
+**Teaching cues:** the links on the left are clickable and work. Likely question: which one do I start with? mia and the OMA book. Next: why this matters.
+
+:::
+
+## Advantages
+
+- Shared data container
+- Scalable & optimized for large datasets
+- Comprehensive documentation
+
+_Allows us to develop efficient microbiome data science workflows_
+
+::: notes
+
+**What to say:** summarise the talk's argument in one breath: shared container, therefore interoperable and efficient tools, therefore reproducible workflows with good documentation.
+
+~1 min.
+
+**Idea of the slide:** the summary of advantages: a shared data container, scalability and optimisation for large data sets, and comprehensive documentation. The italic line is the conclusion: this allows us to develop efficient microbiome data science workflows.
+
+**Teaching cues:** no questions yet. Next: where to learn more.
+
+:::
+
+## Orchestrating Microbiome Analysis with Bioconductor
+
+- Resources and tutorials for microbiome analysis
+- Community-built best practices
+- Open to contributions!
+
+::: {.callout-tip}
+## Go to the Orchestrating Microbiome Analysis (OMA) online  book
+
+[microbiome.github.io/OMA](https://microbiome.github.io/OMA/docs/devel/){preview-link="true"}
+:::
+
+::: notes
+
+**What to say:** **the OMA book is the best place to start, because it explains both the concepts and the code.** Invite people to contribute (issues and pull requests on GitHub).
+
+~1.5 min.
+
+**Idea of the slide:** a pointer to the OMA online book (Orchestrating Microbiome Analysis). The bullets say that it contains resources and tutorials for microbiome analysis, community-built best practices, and that it is open to contributions. The green callout holds the link; in the slideshow it opens as a preview window.
+
+**Teaching cues:** click the link to show the preview if the connection allows. Invite questions. Next: the thank-you slide.
+
+:::
+
+## Thank you for your time! {.smaller}
+
+::: columns
+::: {.column width="70%"}
+![Moreno-Indias et al. (2021) Statistical and Machine Learning Techniques in Human Microbiome Studies: Contemporary Challenges and Solutions. Frontiers in Microbiology.](figures/data-and-methods-ml4microbiome.png)
+:::
+
+::: {.column width="30%"}
+
+![](https://apps.utu.fi/media/logo/UTU_logo_EN_RGB.png){fig-alt="University of Turku logo" width="150" fig-align="center"}
+
+
+![](figures/embl-ebi-logo.svg){fig-alt="EMBL-EBI logo" width="150" fig-align="center"}
+
+
+![](https://media.aka.fi/api/v3/public/file/497671429c8b0783/thumbnail.jpg?version=e5566c3f8491a9bcc65c74594efa47c0){fig-alt="Research Council of Finland logo" width="150" fig-align="center"}
+
+
+![](https://biocityturku.fi/wp-content/uploads/2023/06/CompLifeSci-color-balck-01-2-720x217.png){fig-alt="CompLifeSci logo" width="150" fig-align="center"}
+
+
+![](https://www.yliopistosaatio.fi/wp-content/uploads/2024/02/logo-vaaka-turun-yliopistosatio.webp){fig-alt="Turun yliopistosäätiö logo" width="150" fig-align="center"}
+:::
+
+:::
+
+::: notes
+
+**What to say:** thank the audience and the funders.
+
+~30 s.
+
+**Idea of the slide:** closing and acknowledgements. The figure on the left (Moreno-Indias et al., 2021, credited in the caption) shows a human silhouette covered with microbes between the words "Data" and "Methods" with small icons of statistical methods (hypothesis testing, regression, clustering, classification, dimensionality reduction): the cycle between microbiome data and analysis methods. The logos on the right are the University of Turku, EMBL-EBI, Research Council of Finland, CompLifeSci and Turun yliopistosaatio, the institutions and funders.
+
+**Teaching cues:** open the floor for questions and stay on this slide.
+
+:::

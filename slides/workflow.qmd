@@ -1,0 +1,500 @@
+---
+title: Microbiome data science workflow
+subtitle: Standard components of a taxonomic profiling study
+execute:
+  echo: true
+  warning: false
+  message: false
+knitr:
+  opts_chunk:
+    dpi: 150
+title-slide-attributes:
+  data-notes: "Welcome and overview, ~1 min. This session is a guided tour of the standard steps of a taxonomic profiling study (import, preprocessing, alpha diversity, beta diversity, taxa-level analysis, reporting) and the basis for the reporting task that follows. Learning goals: students can name the steps, recognise the mia/miaViz functions used in each, and know what their own report should contain. Prerequisites: basic R and the idea of a TreeSummarizedExperiment (see the data containers slides). Total running time is about 45-60 min including demos: intro 7 min, alpha 10 min, beta 15 min, taxa 15 min, wrap-up 3 min. The code is run on slides with output appearing on the next click. Next: the general data science cycle."
+---
+
+## The data science workflow
+
+![](figures/r4ds_data_science_visualize.png){fig-align="center" width="100%" fig-alt="Data science workflow: import, tidy, then an understand loop of transform, visualize and model, followed by communicate; programming surrounds all steps."}
+
+::: aside
+[R for Data Science](https://r4ds.hadley.nz) [@Wickham2023], CC BY-NC-ND 3.0
+:::
+
+::: notes
+
+**What to say.** Microbiome analysis is not a straight line: you go round the loop many times (plot, notice a problem, transform differently, plot again). Emphasise that the last step, communication, is part of the work, not an afterthought, which is why the task of this session is a report. The microbiome workflow on the next slide follows the same pattern.
+
+**Teaching cues (~1 min).** No code. If students ask where the picture is from, the credit line (CC BY-NC-ND 3.0) is on the slide. Transition: now the same cycle for microbiome data.
+
+**Idea of the slide.** The figure is the data science cycle from the book R for Data Science (Wickham et al.). Reading it: data are first **imported** and **tidied**; then comes the **understand** loop in which you repeatedly **transform**, **visualize** and **model**; finally you **communicate** the results. The long box labelled programming runs under all steps: code ties them together and makes the whole thing reproducible.
+
+:::
+
+## A typical workflow
+
+::: flow
+[Import]{.step .navy}
+[Preprocess]{.step .teal}
+[Alpha]{.step .teal}
+[Beta]{.step .coral}
+[Taxa]{.step .coral}
+[Report]{.step .gold}
+:::
+
+-   Key elements of a taxonomic profiling study
+-   Mixed and matched in real case studies
+-   Examples for each step in [OMA](https://microbiome.github.io/OMA/)
+
+::: notes
+
+**What to say.** Walk through the steps: Import brings data into a TreeSummarizedExperiment; Preprocess cleans, filters, transforms and agglomerates; Alpha describes diversity within each sample; Beta describes differences between samples; Taxa looks at individual taxa (prevalence, core, differential abundance); Report communicates the findings. **The order and choice of steps depends on the question.**
+
+**Teaching cues (~2 min).** Likely question: do I need to do all steps? Answer: no, choose the ones that answer your question and justify them. Next: what the students are asked to deliver.
+
+**Idea of the slide.** The microbiome version of the cycle as six coloured boxes read left to right: Import, Preprocess, Alpha, Beta, Taxa, Report. The colours group related steps (navy for import, teal for preprocessing and alpha diversity, coral for beta diversity and taxa, gold for the report). The bullets say that these are the key elements of a taxonomic profiling study, that real case studies mix and match them, and that OMA (Orchestrating Microbiome Analysis, the online book) has examples for each step.
+
+:::
+
+## Your task
+
+::: statement
+Build a clear, compact and reproducible report on your data.
+:::
+
+::: cards
+::: {.card .teal}
+[📓]{.icon}
+
+[Reproducible]{.card-title}
+
+Quarto / R Markdown report that renders from raw data
+:::
+
+::: {.card .coral}
+[🎯]{.icon}
+
+[Selective]{.card-title}
+
+Choose summaries and analyses that answer your question
+:::
+
+::: {.card .gold}
+[📚]{.icon}
+
+[Build on OMA]{.card-title}
+
+Reuse material and examples from the [OMA book](https://microbiome.github.io/OMA/)
+:::
+:::
+
+::: notes
+
+**What to say.** Make the expectations explicit: a short, readable document with a few well-chosen figures and tables, each with a sentence of interpretation, and with all code included so it re-runs. Copying and adapting from OMA is encouraged, but the choices must fit the student's data.
+
+**Teaching cues (~2 min).** Answer logistics questions about the deliverable here (deadline, format, how to hand in), since the details are not on the slide. Next: setting up the example data.
+
+**Idea of the slide.** It states the task. The statement at the top is the goal: build a clear, compact and reproducible report on your data. The three cards give the criteria. **Reproducible**: a Quarto or R Markdown report that renders from the raw data, so anyone can re-run it with one click. **Selective**: choose summaries and analyses that answer your question rather than dumping every possible plot. **Build on OMA**: reuse and adapt material and examples from the OMA book.
+
+:::
+
+## Setup
+
+```{r}
+#| label: setup
+library(mia)
+library(miaViz)
+library(scater)
+library(patchwork)
+set.seed(1)  # reproducible permutation tests
+
+# Example data set: skin microbiome with sample metadata
+data("peerj13075", package = "mia")
+tse <- peerj13075
+
+# Relative abundances and CLR for downstream steps
+tse <- transformAssay(tse, method = "relabundance")
+tse <- transformAssay(tse, method = "clr", pseudocount = TRUE)
+
+# Genus-level summary
+tse_genus <- agglomerateByRank(tse, rank = "genus")
+```
+
+::: notes
+
+**What to say.** The workflow works on a TreeSummarizedExperiment: **replace the example data with your own**. The chunk prints nothing.
+
+**Teaching cues (~2 min).** Run the chunk to check that the packages load. Likely question: why a pseudocount for CLR? CLR takes logs and microbiome counts contain many zeros. Next: alpha diversity.
+
+**Idea of the slide.** The setup chunk used by all later demos. Line by line: `library()` loads mia (container and analysis functions), miaViz (microbiome plots), scater (single-cell toolkit whose `plotReducedDim` and `plotColData` mia reuses) and patchwork (combines ggplot figures with `+`). `set.seed(1)` makes permutation tests repeatable. `data("peerj13075", package = "mia")` loads an example skin microbiome data set with sample metadata, stored in `tse`. `transformAssay()` is called twice: first to add relative abundances (each sample sums to 1), then to add CLR (centred log-ratio) values; the `pseudocount = TRUE` adds a small constant first because the log cannot be taken of zeros. Finally `agglomerateByRank(tse, rank = "genus")` creates `tse_genus`, a genus-level version used for the taxa-level steps.
+
+:::
+
+# Alpha diversity {background-color="#87b13f"}
+
+::: notes
+
+**What to say.** Announce that the next ~10 minutes are about diversity inside a single sample: how rich and how even each community is.
+
+**Teaching cues (~30 s).** Next: the alpha diversity slide.
+
+**Idea of the slide.** Section divider: Alpha diversity, the first of three analysis parts (alpha, beta, taxa).
+
+:::
+
+## Alpha diversity: within-sample {.smaller}
+
+::: columns
+::: {.column width="38%"}
+**Tasks**
+
+1.  Estimate alpha diversity per sample
+2.  Draw a histogram
+3.  Compare two or more indices, visually and/or statistically
+:::
+
+::: {.column width="62%"}
+```{r}
+#| label: alpha
+#| output-location: slide
+#| fig-width: 8
+#| fig-height: 3.6
+tse <- addAlpha(
+    tse, index = c("shannon", "observed"))
+
+p1 <- plotHistogram(
+    tse, col.var = "shannon", bins = 15)
+p2 <- plotColData(
+    tse, x = "observed", y = "shannon")
+p1 + p2
+```
+:::
+:::
+
+```{r}
+#| label: alpha_cor
+#| echo: false
+rho <- cor(tse$observed, tse$shannon, method = "spearman")
+```
+
+::: {.callout-tip}
+Do richness and evenness agree? Here Spearman $\rho$ = `r round(rho, 2)`.
+:::
+
+::: notes
+
+**What to say.** A moderate correlation means richness and evenness carry partly different information, so **report more than one index and explain why**.
+
+**Teaching cues (~5 min).** Show the code first, ask students to predict the plots, then click. Likely question: which index should I use? Answer: there is no best one; richness-based indices stress rare taxa, Shannon weights abundant taxa more. Next: beta diversity.
+
+**Idea of the slide.** Alpha diversity summarises the diversity of one sample in a single number. On the left are three tasks: estimate alpha diversity per sample, draw a histogram, and compare two or more indices visually and/or statistically. On the right is the code; its output appears on the next click (the slide is built with output-location: slide). `addAlpha()` adds two indices to colData: **Shannon** (accounts for both richness and evenness) and **observed** richness (the number of detected taxa). `plotHistogram()` draws the distribution of Shannon across samples and `plotColData()` makes a scatter plot of observed (x) against Shannon (y); `p1 + p2` places them side by side with patchwork.
+
+**How to read the output.** The histogram (x = Shannon value, y = number of samples) spreads from about 0 to 3, with more than one peak (one low, one around 1.5 to 2), so the distribution is not a simple bell. In the scatter plot each dot is a sample; observed richness runs up to about 250. The two indices are positively related but with considerable scatter. The callout below reports the Spearman rank correlation computed from the data, about 0.43.
+
+:::
+
+# Beta diversity {background-color="#704214"}
+
+::: notes
+
+**What to say.** Beta diversity is about differences between samples, not within them: how similar are two communities?
+
+**Teaching cues (~30 s).** Next: PCoA.
+
+**Idea of the slide.** Section divider: Beta diversity, the second part, covering PCoA and PERMANOVA (about 15 min).
+
+:::
+
+## Beta diversity: PCoA {.smaller}
+
+Visualize community variation with **PCoA**, and check how the
+data transformation affects it:
+
+::: cards
+::: {.card .coral}
+[Bray–Curtis]{.card-title}
+
+on compositional (relative abundance) data
+:::
+
+::: {.card .navy}
+[Euclidean]{.card-title}
+
+on CLR-transformed data (Aitchison distance)
+:::
+:::
+
+::: notes
+
+**What to say.** **The transformation and distance you choose change the picture, so state them in your report.** Distances are not tests: separation in a plot still needs a statistic (next slide).
+
+**Teaching cues (~5 min).** Likely question: which one is correct? Answer: neither; Bray-Curtis is a classical ecological choice, Aitchison treats the data as compositional. Next: testing group differences.
+
+**Idea of the slide.** Beta diversity visualised with **PCoA** (principal coordinates analysis), which turns a matrix of pairwise sample distances into a 2D map where similar samples lie close together. The two cards say what is compared: **Bray-Curtis** dissimilarity on compositional (relative abundance) data, and **Euclidean** distance on CLR-transformed data, which is the **Aitchison distance** and respects the compositional nature of the data. The code runs `runMDS()` twice, with `getDissimilarity` as distance function, and stores the results as PCoA_BC and PCoA_CLR in reducedDims. Then `plotReducedDim()` draws both ordinations coloured by geographical location, joined by patchwork with a shared legend. The figure appears on the next click.
+
+**How to read the output.** Each dot is a sample; axes are the first two coordinates (no variance percentages are printed on these axes). The three colours are Ahmednagar, Nashik and Pune. In the Bray-Curtis map the samples spread widely, with a tight group at the upper left and Pune samples across the plot. In the CLR/Euclidean map the Nashik samples (orange) lie more to the right, with Pune and Ahmednagar mixed in the middle and left. Locations overlap in both maps.
+
+:::
+
+```{r}
+#| label: pcoa
+#| output-location: slide
+#| fig-width: 8
+#| fig-height: 4
+tse <- runMDS(tse, FUN = getDissimilarity, method = "bray",
+              assay.type = "relabundance", name = "PCoA_BC")
+tse <- runMDS(tse, FUN = getDissimilarity, method = "euclidean",
+              assay.type = "clr", name = "PCoA_CLR")
+
+plotReducedDim(tse, "PCoA_BC",  colour_by = "Geographical_location") +
+plotReducedDim(tse, "PCoA_CLR", colour_by = "Geographical_location") +
+    plot_layout(guides = "collect")
+```
+
+## Community-level comparisons {.smaller}
+
+Does community composition differ between groups?
+
+::: columns
+::: {.column width="32%"}
+-   **PERMANOVA** tests group differences in composition
+-   Add **covariates** (e.g. age, sex) and see how the results change
+-   Check homogeneity of dispersion
+:::
+
+::: {.column width="68%"}
+```{r}
+#| label: permanova
+#| output-location: slide
+res <- getPERMANOVA(
+    tse,
+    assay.type = "relabundance",
+    method = "bray",
+    formula = x ~ Geographical_location + Gender + Age,
+    test.homogeneity = TRUE)
+
+res$permanova |>
+    knitr::kable(digits = 3)
+```
+:::
+:::
+
+::: notes
+
+**What to say.** A small p-value is not enough: look at R2 (here location explains under 10 % of the variation) and also at the homogeneity-of-dispersion test in `res$homogeneity`, because PERMANOVA is sensitive to differences in group spread, not only in location. Terms are tested sequentially, so their order can matter; stay general if pressed.
+
+**Teaching cues (~5 min).** Likely question: what is permuted? The group labels. Next: taxa-level analysis.
+
+**Idea of the slide.** It answers whether community composition differs between groups. The bullets: **PERMANOVA** (permutational multivariate analysis of variance) tests whether group differences in composition are larger than expected by chance, using a distance matrix and permutations; add **covariates** such as age and sex and see how results change; check **homogeneity of dispersion**. The code calls `getPERMANOVA()` on relative abundances with Bray-Curtis dissimilarity and the formula `x ~ Geographical_location + Gender + Age`, with `test.homogeneity = TRUE`; the table of `res$permanova` is shown on the next click.
+
+**How to read the table.** Each row is a model term; Df is degrees of freedom, SumOfSqs the variation attributed to the term, **R2 the share of total variation explained**, F the test statistic and Pr(>F) the permutation p-value. In the example output, geographical location has R2 about 0.09 with p about 0.001; gender (R2 about 0.01, p about 0.70) and age (R2 about 0.04, p about 0.20) are not significant. The residual row holds the unexplained variation (about 84 %), and the total has 57 degrees of freedom, so a couple of samples were dropped (presumably because of missing values in the covariates).
+
+:::
+
+# Taxa-level analysis {background-color="#1a81c2"}
+
+::: notes
+
+**What to say.** Until now we looked at whole communities; now we ask about individual taxa.
+
+**Teaching cues (~30 s).** Next: prevalence.
+
+**Idea of the slide.** Section divider: Taxa-level analysis, the third part (about 15 min): prevalence, the core microbiota and differential abundance.
+
+:::
+
+## Prevalence
+
+What is the most **prevalent** genus in the data?
+
+```{r}
+#| label: prevalence
+prev <- getPrevalence(
+    tse_genus, assay.type = "relabundance",
+    detection = 0, sort = TRUE)
+round(head(prev, 4), 2)
+```
+
+[prevalence]{.pill} = fraction of samples where a taxon is detected
+above a given abundance threshold
+
+::: notes
+
+**What to say.** With detection = 0 prevalence only says present or absent, and low counts can be noise; that is why an abundance threshold is usually added.
+
+**Teaching cues (~2 min).** Transition: prevalence combined with an abundance threshold defines the core microbiota.
+
+**Idea of the slide.** It asks which genus is the most prevalent. **Prevalence** is the fraction of samples in which a taxon is detected above a given abundance threshold (the pill on the slide). The code calls `getPrevalence()` on the genus-level object with relative abundances, detection = 0 (any non-zero value counts as detected) and sorted output; `round(head(prev, 4), 2)` prints the top four.
+
+**Expected output.** Staphylococcus, Paenibacillus and Bacillus each have prevalence 1.00, i.e. they are detected in every sample, and Corynebacterium 0.93.
+
+:::
+
+## Core microbiota {.smaller}
+
+Taxa above **0.1 %** relative abundance in **over 50 %** of
+samples [@Salonen2012]. How sensitive is this to the thresholds?
+
+::: notes
+
+**What to say.** **The thresholds are conventions, not biological constants.** Invite students to change the two thresholds and see how the core changes.
+
+**Teaching cues (~3 min).** Likely question: is the core the same as the dominant taxa? No, core is about consistency across samples. Next: differential abundance.
+
+**Idea of the slide.** The core microbiota: taxa that are abundant (above 0.1 % relative abundance) in more than 50 % of the samples, a definition from Salonen et al. 2012. `getPrevalent()` returns the genera that meet both thresholds (detection = 0.1/100, prevalence = 50/100). `plotAbundanceDensity()` then shows, for those genera only, the distribution of relative abundance over samples as a jittered strip plot.
+
+**How to read the output.** Each row is a core genus (Staphylococcus, Bacillus, Corynebacterium and Anaerococcus), each dot is a sample, and the x axis is relative abundance from 0 to 1. Most dots sit close to 0 and a minority reach high values (Staphylococcus and Bacillus reach close to 1 in some samples). So a taxon can be core and still be very abundant in only a few samples. Note that Paenibacillus, present in all samples on the previous slide, is not core here, because its abundance stays below 0.1 % in more than half of the samples.
+
+:::
+
+```{r}
+#| label: core
+#| output-location: column
+#| fig-width: 4.5
+#| fig-height: 3.2
+core <- getPrevalent(
+    tse_genus,
+    assay.type = "relabundance",
+    detection = 0.1 / 100,
+    prevalence = 50 / 100)
+
+plotAbundanceDensity(
+    tse_genus[core, ],
+    layout = "jitter",
+    assay.type = "relabundance")
+```
+
+## Differential abundance {.smaller}
+
+Which genera are associated with a group difference (e.g. sex)?
+
+```{r}
+#| label: deseq2
+#| output-location: slide
+library(DESeq2)
+
+dds <- DESeqDataSet(tse_genus, design = ~ Gender)
+dds <- DESeq(dds)
+res <- results(dds)
+
+top <- head(res[order(res$padj), ])
+data.frame(log2FC = round(top$log2FoldChange, 2),
+           padj = signif(top$padj, 2),
+           row.names = rownames(top)) |>
+    knitr::kable()
+```
+
+-   [DESeq2](https://bioconductor.org/packages/DESeq2) [@Love2014];
+    for alternatives and benchmarks see the
+    [OMA DAA chapter](https://microbiome.github.io/OMA/docs/devel/pages/differential_abundance.html)
+-   Compare several methods: results can differ substantially
+
+::: notes
+
+**What to say.** DESeq2 was developed for RNA-seq counts and is used here only as a simple example. **Different differential abundance methods make different assumptions and can give substantially different results, so use more than one and interpret carefully.** See the OMA differential abundance chapter and the DAA slides. Heads-up for the teacher: gender showed no significant effect in the PERMANOVA on the previous slides, so highly significant individual genera here deserve a comment (they may be rare genera with large fold changes), so do not present them as established findings.
+
+**Teaching cues (~5 min).** Likely question: what is padj? The p-value adjusted for multiple testing (false discovery rate). Next: covariates.
+
+**Idea of the slide.** Which genera differ between groups, here between the two genders? The code builds a DESeq2 data set from the genus-level object with design `~ Gender`, fits the model with `DESeq()` and extracts the results. `top` is the six genera with the smallest adjusted p-value, and the table (on the next click) lists log2 fold change and adjusted p-value.
+
+**How to read the table.** log2FC is the log2 of the fold change in abundance between the two groups (positive values mean higher in the non-reference group, a value of 1 is a doubling). padj is the p-value adjusted for multiple testing, so it can be compared with the usual 0.05 cut-off. In the example Clostridium and Pseudomonas have padj about 4e-06, and Finegoldia, Orientia, Kocuria and Amphritea follow; all fold changes are large (about 4 to 6 in absolute value, Kocuria negative).
+
+:::
+
+## Role of covariates
+
+::: statement
+Key covariates (diet, medication, age, …) can change the interpretation.
+:::
+
+-   Stool consistency, medication and diet explain a considerable part of
+    population-level gut microbiome variation [@Falony2016]
+-   Include relevant covariates in **PERMANOVA** and **differential
+    abundance** models
+-   Compare results with and without covariates
+
+::: notes
+
+**What to say.** Analysis choices depend on the study design: **a difference between groups can be a difference in something else that goes with the group** (confounding). In the example, adding gender and age to the PERMANOVA formula is exactly this kind of check.
+
+**Teaching cues (~2 min).** Ask students which covariates their own data set has. Transition: wrap up with the report checklist.
+
+**Idea of the slide.** A closing message in a statement box: key covariates such as diet, medication and age can change the interpretation of results. The bullets cite Falony et al. 2016, who found that stool consistency, medication and diet explain a considerable part of population-level gut microbiome variation, and advise including relevant covariates in PERMANOVA and differential abundance models and comparing results with and without them.
+
+:::
+
+# Wrap-up {background-color="#87b13f"}
+
+::: notes
+
+**What to say.** Summarise what was shown and what is expected from the students.
+
+**Teaching cues (~30 s).** Next: the checklist.
+
+**Idea of the slide.** Section divider for the wrap-up (about 3 min).
+
+:::
+
+## Checklist for your report
+
+::: cards
+::: {.card .teal}
+[Alpha]{.card-title}
+
+Indices, histogram, comparison
+:::
+
+::: {.card .coral}
+[Beta]{.card-title}
+
+PCoA (BC vs CLR), PERMANOVA with covariates
+:::
+
+::: {.card .navy}
+[Taxa]{.card-title}
+
+Prevalence, core microbiota, differential abundance
+:::
+
+::: {.card .gold}
+[Report]{.card-title}
+
+Clear, compact, reproducible
+:::
+:::
+
+::: notes
+
+**What to say.** Use it literally as a to-do list for the task: each card repeats what was demonstrated in the session. The student's report should have a short motivated choice at each step rather than every possible output.
+
+**Teaching cues (~2 min).** Ask students to tick off the items before submission. Next: resources.
+
+**Idea of the slide.** A checklist for the report with one card per workflow step. Alpha: indices, histogram, comparison. Beta: PCoA (Bray-Curtis versus CLR), PERMANOVA with covariates. Taxa: prevalence, core microbiota, differential abundance. Report: clear, compact, reproducible.
+
+:::
+
+## Resources
+
+-   [Orchestrating Microbiome Analysis (OMA)](https://microbiome.github.io/OMA/)
+-   [mia](https://bioconductor.org/packages/mia) and
+    [miaViz](https://bioconductor.org/packages/miaViz) documentation
+-   [DESeq2 vignette](https://bioconductor.org/packages/devel/bioc/vignettes/DESeq2/inst/doc/DESeq2.html)
+
+::: notes
+
+**What to say.** Point to OMA first; it contains worked examples for every step in this session. Remind students that the slides and code are available afterwards.
+
+**Teaching cues (~1 min).** Check beforehand that the links open. Next: references and questions.
+
+**Idea of the slide.** Three links for further reading: the OMA book, the documentation of mia and miaViz, and the DESeq2 vignette.
+
+:::
+
+## References
+
+::: notes
+
+**Idea of the slide.** The reference list for the citations in the deck (R for Data Science, Salonen et al. 2012, Love et al. 2014 and Falony et al. 2016). Nothing to present.
+
+**Teaching cues.** Open for questions and say how students can reach you during the report task.
+
+:::

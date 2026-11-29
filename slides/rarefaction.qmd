@@ -1,0 +1,406 @@
+---
+title: Rarefaction
+subtitle: Making sequencing depth equal by random subsampling
+title-slide-attributes:
+  data-notes: "**What to say:** by the end students should be able to explain in one sentence what rarefaction does, read a rarefaction curve, and know that the method is useful but debated. Title slide, ~1 min. **Idea of the session:** the number of taxa we observe in a sample depends on how many reads were sequenced for it, and sequencing depth often differs a lot between samples. Rarefaction is one way to make depths equal: randomly subsample the reads of every sample to the same number. The deck first shows the problem (the same community looks more diverse when sequenced deeper), then real data (library sizes, rarefaction curves), then the idea in a toy picture (dots are reads, colours are taxa), then that one draw is random so for alpha and beta diversity we repeat many times and average, then the mia functions, and it finishes with the pros and cons. **Timing:** about 15-20 min. **Prerequisite:** students know what a TreeSummarizedExperiment is and what a count table is. The example data set is GlobalPatterns from mia (26 samples). Source: OMA book, section on rarefaction in the Transformation chapter."
+execute:
+  echo: false
+  warning: false
+  message: false
+---
+
+## Sequencing depth varies
+
+```{r}
+#| label: depth
+#| fig-alt: "Bar chart of library size for each of the 26 GlobalPatterns samples, sorted from the smallest to the largest; the largest library is about 40 times the smallest."
+#| fig-width: 9
+#| fig-height: 4
+
+library(mia)
+library(ggplot2)
+
+data("GlobalPatterns", package = "mia")
+tse <- GlobalPatterns
+tse <- addQC(tse, assay.type = "counts")
+
+depth <- data.frame(sample = colnames(tse), reads = tse[["total"]])
+depth$sample <- reorder(depth$sample, depth$reads)
+
+ggplot(depth, aes(sample, reads)) +
+    geom_col(fill = "#1a81c2") +
+    scale_y_continuous(labels = scales::comma) +
+    labs(x = "Sample (sorted by depth)", y = "Reads per sample") +
+    theme_minimal(base_size = 20) +
+    theme(axis.text.x = element_blank(), panel.grid.major.x = element_blank())
+```
+
+Up to a **40-fold** difference in the number of reads between samples
+
+::: notes
+
+**What to say.**
+
+- **A library is the sequencing output of one sample, and its size is the number of reads.** We do not choose it exactly; it depends on the sequencing run, the amount of DNA and many practical things.
+- **Depth is a technical property, not biology.** Keep that in mind for the next slides, because the number of taxa we see depends on it.
+- Bars come from `addQC()` in mia, which stores the total count of each sample in `colData` as `total`.
+
+**Idea of the slide.** One bar per sample of the GlobalPatterns data set (26 samples). The height of a bar is the library size: the total number of reads obtained for that sample. The samples are sorted from the smallest to the largest library. The picture makes one point: sequencing depth is not constant, even within one study. Here the deepest sample has about 40 times more reads than the shallowest one.
+
+**Teaching cues.** About 1-2 min. Ask: "If sample A has 40 times more reads than sample B, can we compare how many taxa they contain?" Let students guess before moving on. Transition: let us see how depth affects the number of taxa found.
+
+:::
+
+## Same community, different depth
+
+```{r}
+#| label: samecomm
+#| fig-alt: "Two bar charts of read counts for eight taxa, sequenced from the same community. With 20 reads only five of the eight taxa are seen; with 200 reads all eight are seen."
+#| fig-width: 10
+#| fig-height: 4
+
+set.seed(3)
+community <- c(0.40, 0.25, 0.15, 0.08, 0.06, 0.03, 0.02, 0.01)
+taxa <- paste("Taxon", LETTERS[1:8])
+seen <- function(n) {
+    reads <- sample(taxa, n, replace = TRUE, prob = community)
+    counts <- table(factor(reads, taxa))
+    data.frame(
+        taxon = taxa, reads = as.vector(counts),
+        panel = sprintf("%d reads: %d of 8 taxa seen", n, sum(counts > 0))
+    )
+}
+both <- rbind(seen(20), seen(200))
+both$panel <- factor(both$panel, unique(both$panel))
+
+ggplot(both, aes(taxon, reads, fill = reads > 0)) +
+    geom_col() +
+    scale_fill_manual(values = c(`TRUE` = "#1a81c2", `FALSE` = "#704214"), guide = "none") +
+    facet_wrap(~ panel, scales = "free_y") +
+    labs(x = NULL, y = "Reads") +
+    theme_minimal(base_size = 18) +
+    theme(axis.text.x = element_text(angle = 45, hjust = 1), strip.text = element_text(face = "bold"))
+```
+
+Exactly the same community: **more reads, more taxa seen**
+
+::: notes
+
+**What to say.**
+
+- **Observed richness is the number of taxa we happened to see, and that depends on how many reads we took.** Rare taxa are the first to be missed in a shallow sample.
+- If one sample were sequenced like the left panel and another like the right panel, we would wrongly conclude that the second is "more diverse".
+- **Rarefaction is the fix: bring every sample to the same number of reads before comparing them.**
+
+**Idea of the slide.** The core problem, in a toy example. Both panels sequence the same community of eight taxa, from the common Taxon A to the very rare Taxon H. Left: only 20 reads are drawn, so the rare taxa are simply not hit and only some taxa are seen. Right: 200 reads are drawn and almost every taxon is seen. The panel titles give the number of reads and the number of taxa seen. Nothing differs biologically between the two samples; only the number of reads differs.
+
+**Teaching cues.** About 2 min. Ask students: "Which sample is more diverse?" Let them answer, then reveal that it is the same community. The picture is random; with a different seed the exact counts differ, but the message stays. Transition: real data show the same thing, as rarefaction curves.
+
+:::
+
+## Deeper sequencing finds more taxa
+
+```{r}
+#| label: curves
+#| fig-alt: "Rarefaction curves, one line per GlobalPatterns sample: the number of observed taxa rises steeply with the number of reads and then flattens. A dashed vertical line marks the smallest library size, where the curves are still steep."
+#| fig-width: 9
+#| fig-height: 4.2
+
+library(vegan)
+
+counts <- t(assay(tse, "counts"))
+curves <- rarecurve(counts, step = 1000, tidy = TRUE)
+min_depth <- min(rowSums(counts))
+
+ggplot(curves, aes(Sample, Species, group = Site)) +
+    geom_line(colour = "#1a81c2", alpha = 0.7) +
+    geom_vline(xintercept = min_depth, linetype = "dashed", colour = "#704214", linewidth = 1) +
+    annotate("text", x = min_depth, y = 8000, label = "smallest library", hjust = -0.1, colour = "#704214", size = 6) +
+    scale_x_continuous(labels = scales::comma) +
+    labs(x = "Number of reads", y = "Number of observed taxa") +
+    theme_minimal(base_size = 20)
+```
+
+::: notes
+
+**What to say.**
+
+- **The curves rise steeply at first and then flatten: the first reads reveal many new taxa, later reads mostly find taxa we have already seen.**
+- **Where a curve is still rising, the sample has not been sequenced deeply enough, so its observed richness is artificially low. This is a measurement artefact, not a biological signal.**
+- Samples with large libraries show more taxa simply because more reads were collected, so depth can bias alpha and beta diversity.
+- Look at the dashed line: at that depth many curves are still steep, so differences in richness there are largely depth effects.
+- The lines come from `vegan::rarecurve()`; the figure is drawn with ggplot.
+
+**Idea of the slide.** A rarefaction curve. Each line is one sample. The x axis is the number of reads taken from the sample and the y axis is the number of different taxa seen in those reads. To draw a line, we imagine taking a small random subset of the sample's reads, counting taxa, then a larger subset, and so on up to all reads of the sample (the line ends there). The dashed brown line marks the smallest library of the data set.
+
+**Teaching cues.** About 2-3 min. Point at one curve and trace it with your finger from the origin to its end. Likely question: "How deep is deep enough?" When the curve is flat; but there is no universal number, and it depends on the sample type. Transition: if depth is the problem, we can make depth equal. How?
+
+:::
+
+## Rarefaction: the idea
+
+```{r}
+#| label: toy
+#| fig-alt: "Toy illustration in three steps for two samples. Each dot is a read and each colour is a taxon. Step 1: sample 1 has 60 reads and sample 2 has 30. Step 2: 30 reads are drawn at random from sample 1, the other reads are faded. Step 3: both samples now have 30 reads."
+#| fig-width: 10
+#| fig-height: 4.6
+
+library(dplyr)
+
+set.seed(1)
+taxa <- c("Taxon A", "Taxon B", "Taxon C")
+cols <- c("Taxon A" = "#1a81c2", "Taxon B" = "#87b13f", "Taxon C" = "#704214")
+
+# Every dot is one read; the colour is the taxon the read comes from
+reads1 <- sample(taxa, 60, replace = TRUE, prob = c(0.5, 0.3, 0.2))
+reads2 <- sample(taxa, 30, replace = TRUE, prob = c(0.3, 0.3, 0.4))
+depth <- length(reads2)
+drawn <- sort(sample(seq_along(reads1), depth))
+
+place <- function(taxon, sample, step, keep = TRUE) {
+    i <- seq_along(taxon) - 1
+    data.frame(sample, step, taxon, keep, x = i %% 10, y = -(i %/% 10))
+}
+dots <- bind_rows(
+    place(reads1, "Sample 1", "1. Different depth"),
+    place(reads2, "Sample 2", "1. Different depth"),
+    place(reads1, "Sample 1", "2. Draw at random", seq_along(reads1) %in% drawn),
+    place(reads2, "Sample 2", "2. Draw at random"),
+    place(reads1[drawn], "Sample 1", "3. Same depth"),
+    place(reads2, "Sample 2", "3. Same depth")
+)
+
+ggplot(dots, aes(x, y, fill = taxon, alpha = keep)) +
+    geom_point(shape = 21, size = 6, colour = "white", stroke = 0.6) +
+    scale_fill_manual(values = cols, name = NULL) +
+    scale_alpha_manual(values = c(`TRUE` = 1, `FALSE` = 0.15), guide = "none") +
+    facet_grid(sample ~ step) +
+    scale_y_continuous(expand = expansion(add = 1)) +
+    coord_equal(clip = "off") +
+    theme_void(base_size = 20) +
+    theme(
+        legend.position = "bottom",
+        strip.text = element_text(face = "bold", margin = margin(b = 8)),
+        panel.spacing = unit(1, "lines")
+    )
+```
+
+::: notes
+
+**What to say.**
+
+- **Rarefaction = choose one depth, then randomly subsample every sample down to that depth.**
+- It is like drawing marbles from a bag without looking: a different random draw would keep different reads, and the result would differ slightly.
+- Samples that have fewer reads than the chosen depth cannot be subsampled; they are dropped. That is why the depth is often set to the smallest library (as in this toy example).
+- Nothing is invented: we only throw reads away, we never add any.
+
+**Idea of the slide.** A toy example that shows rarefaction without any formulas. Every dot is one sequencing read, and its colour tells which taxon the read came from (three taxa, A, B and C). **Left, "Different depth":** sample 1 has 60 reads and sample 2 only 30. **Middle, "Draw at random":** we decide on a common depth, here 30 reads, which is the size of the smallest sample. From sample 1 we draw 30 reads at random (the solid dots) and ignore the others (the faded dots). Sample 2 already has 30 reads, so all of its reads stay. **Right, "Same depth":** both samples now have exactly 30 reads, so they can be compared on equal terms.
+
+**Teaching cues.** About 3-4 min; this is the key slide, so go slowly and build it left to right. This is a figure that is hard to explain with words, so let the picture do the work: ask a student to retell the three panels. Likely questions: "Are the faded reads really thrown away?" Yes, in this subsample. "Does it change the proportions?" Only by chance, since the draw is random. The random draw uses a fixed seed (`set.seed(1)`), so the picture is the same each time. Transition: the same steps written as a recipe.
+
+:::
+
+## Rarefaction in three steps
+
+1. **Choose a depth** (often the smallest library size)
+2. **Drop samples** with fewer reads than that depth
+3. **Subsample reads at random** from every other sample, down to exactly that depth
+
+::: notes
+
+**What to say.**
+
+- **Higher depth keeps more information per sample but may cost you samples; lower depth keeps all samples but throws away more reads.** This trade-off is the practical choice the analyst has to make.
+- The rarefaction curves from two slides ago help to choose: pick a depth where most curves have started to flatten, if you can afford to lose the shallowest samples.
+- After rarefaction every sample has the same number of reads, so differences in richness can no longer come from differences in depth.
+
+**Idea of the slide.** The recipe behind the previous picture, in the words of the OMA book. Step 1: choose the rarefaction depth, commonly the minimum library size across the samples (for GlobalPatterns, 58,688 reads). Step 2: discard samples with fewer reads than this depth (when the minimum is used, none are discarded). Step 3: for each remaining sample, randomly subsample exactly that many reads, so that all retained samples have the same total.
+
+**Teaching cues.** About 1 min. Likely question: "Which depth should I use?" There is no universal rule; the smallest library is the usual default, and it is worth checking how many samples a higher depth would remove. Transition: how to do it in R.
+
+:::
+
+## One draw is random
+
+```{r}
+#| label: repeats
+#| fig-alt: "Two plots for one sample rarefied 200 times to the same depth. Left: a histogram of observed taxa, which varies from draw to draw around its mean (vertical line). Right: the running average of observed taxa over the number of draws, which fluctuates for the first few draws and then settles."
+#| fig-width: 10
+#| fig-height: 3.8
+
+library(patchwork)
+
+set.seed(1)
+x <- assay(tse, "counts")[, "CL3"]                      # one sample
+depth <- min(colSums(assay(tse, "counts")))             # the common depth
+draws <- replicate(200, sum(vegan::rrarefy(x, depth) > 0))
+runs <- data.frame(n = seq_along(draws), taxa = draws, running = cumsum(draws) / seq_along(draws))
+
+p1 <- ggplot(runs, aes(taxa)) +
+    geom_histogram(bins = 25, fill = "#1a81c2", colour = "white") +
+    geom_vline(xintercept = mean(draws), colour = "#704214", linewidth = 1.2) +
+    labs(x = "Observed taxa after one rarefaction", y = "Number of draws") +
+    theme_minimal(base_size = 18)
+p2 <- ggplot(runs, aes(n, running)) +
+    geom_line(colour = "#87b13f", linewidth = 1.2) +
+    geom_hline(yintercept = mean(draws), colour = "#704214", linetype = "dashed") +
+    labs(x = "Number of draws averaged", y = "Average observed taxa") +
+    theme_minimal(base_size = 18)
+p1 + p2
+```
+
+Every draw gives a slightly different answer
+
+::: notes
+
+**What to say.**
+
+- **Rarefaction is a random process: one draw is only one possible outcome, and a different seed would give a slightly different number.**
+- A single rarefied table therefore carries a little random noise. For one sample the noise is small compared with the depth effect, but it is real, and it can matter for sensitive comparisons.
+- **The cure is simple: repeat the draw many times and average.** The right panel shows why: the average becomes stable when many draws are included.
+
+**Idea of the slide.** One real sample (CL3 of GlobalPatterns) is rarefied 200 times to the same depth, each time with a new random draw, and the number of observed taxa is counted each time. **Left:** the histogram of these 200 values. They are not all the same: each random draw keeps different reads, so the richness varies from draw to draw around its average (the brown vertical line). **Right:** the running average over the draws. After a few draws it still jumps around, and as more draws are added it settles on a stable value (the dashed brown line).
+
+**Teaching cues.** About 2-3 min. Point at the left histogram and say "each of these counts is one possible rarefied table". Likely question: "How many draws are enough?" Enough for the average to settle, as in the right panel; the literature uses large numbers (100 or more), and the more the better as long as computing time is acceptable. Transition: how this is done for alpha and beta diversity.
+
+:::
+
+## Repeat many times and average
+
+- **Alpha diversity:** rarefy many times, compute the index each time, **take the average**
+- **Beta diversity:** compute the dissimilarity for each rarefied table, **take the average**
+- This is the recommended way to use rarefaction for diversity analysis
+
+```{r}
+#| label: repeat-many-times-and-average
+#| echo: true
+#| eval: false
+tse <- addAlpha(tse, index = "shannon", sample = depth, niter = 100)
+
+d <- getDissimilarity(tse, method = "bray", sample = depth, niter = 100)
+```
+
+::: notes
+
+**What to say.**
+
+- **For alpha and beta diversity, the recommended practice is to repeat the rarefaction many times (for example 100 or more) and take the average,** instead of using one rarefied table.
+- The average is better than any single draw: it uses (almost) all reads of the sample over the repeats, and it is not affected by the luck of one draw.
+- If `niter` is not given, no rarefaction is done at all in these functions; if it is given, you must also give the depth with `sample`.
+
+**Idea of the slide.** The practical recommendation for the two main uses of rarefaction. For **alpha diversity** (diversity within a sample) we do not rarefy once: we rarefy many times, calculate the alpha diversity index (for example Shannon or observed richness) on every rarefied table, and take the average per sample. For **beta diversity** (differences between samples) we do the same: calculate the dissimilarity matrix (for example Bray-Curtis) on every rarefied table and average the matrices. This is how the recent re-evaluation of rarefaction (Schloss 2024) recommends using it, and it removes the random noise of a single draw that the previous slide showed.
+
+The code shows the mia way. `addAlpha()` has the arguments `sample` (the rarefaction depth, here the object `depth`) and `niter` (the number of repeats); the results are averaged and saved in `colData`. `getDissimilarity()` has the same two arguments for beta diversity.
+
+**Teaching cues.** About 2 min. **Heads-up for the teacher:** the code on this slide is shown but not run, and the mia arguments `sample` and `niter` were taken from the function documentation. Try them once on your installation before the session. Computing time grows with `niter`, so use a small number during a live demo. Transition: for a single rarefied table, mia has one more function.
+
+:::
+
+## One rarefied table in mia
+
+```{r}
+#| label: one-rarefied-table-in-mia
+#| echo: true
+#| eval: false
+tse_rarefy <- rarefyAssay(
+    tse,
+    assay.type = "counts"
+)
+```
+
+```{r}
+#| label: rarefy
+#| fig-alt: "Dot plot with one column per GlobalPatterns sample, sorted by original library size. Blue dots show the observed taxa of each sample before rarefaction; brown dots show the observed taxa after all samples were subsampled to the same depth. The brown dots are lower for almost every sample."
+#| fig-width: 10
+#| fig-height: 3.8
+
+tse_rarefy <- rarefyAssay(tse, assay.type = "counts", verbose = FALSE)
+
+richness <- function(x, assay) colSums(assay(x, assay) > 0)
+compare <- bind_rows(
+    data.frame(sample = colnames(tse), taxa = richness(tse, "counts"), data = "Before"),
+    data.frame(sample = colnames(tse_rarefy), taxa = richness(tse_rarefy, "subsampled"), data = "After (same depth)")
+)
+compare$data <- factor(compare$data, c("Before", "After (same depth)"))
+compare$sample <- factor(compare$sample, colnames(tse)[order(tse[["total"]])])
+
+ggplot(compare, aes(sample, taxa, colour = data)) +
+    geom_point(size = 4) +
+    scale_colour_manual(values = c(Before = "#1a81c2", `After (same depth)` = "#704214"), name = NULL) +
+    labs(x = "Samples, from smallest to largest library", y = "Observed taxa") +
+    theme_minimal(base_size = 20) +
+    theme(axis.text.x = element_blank(), legend.position = "top")
+```
+
+::: notes
+
+**What to say.**
+
+- **In mia, rarefaction is one function call, and the rarefied counts are saved as a second assay, so the original counts are kept.**
+- Because the subsampling is random, the result changes a little between runs unless you set a seed with `set.seed()`.
+- The depth can be set with an argument (`sample`, see `?rarefyAssay`); by default the minimum library size is used. Samples below the chosen depth are removed from the result.
+- Read the brown dots as "all samples seen at the same depth": differences between them can no longer come from different sequencing depth.
+
+**Idea of the slide.** The code at the top is the whole method: `rarefyAssay()` takes the TreeSE and the name of the assay to subsample (`counts`). By default it uses the smallest library as the depth and stores the result in a new assay called `subsampled`, next to `counts`. The ggplot below compares observed richness (the number of taxa with a non-zero count) before (blue) and after (brown) rarefaction, with one column per sample. The samples are sorted along the x axis from the smallest to the largest original library. **Before**, each sample is seen at its own depth, so its richness mixes biology with sequencing effort. **After** rarefaction every sample is seen at the same depth (here the smallest library), so the brown dots are lower for almost every sample, because reads were thrown away, and the comparison between samples is now fair. Do not over-read the blue pattern as a clean slope: sample types also differ in true richness.
+
+**Teaching cues.** About 2-3 min. The code is shown but not run on the slide (the plots are computed in the background). Live demo option: run `rarefyAssay()` yourself and print `tse_rarefy` to show the new assay. Likely question: "Should I rarefy all my data?" See the next slide. Transition: rarefaction is useful, but it is debated.
+
+:::
+
+## A debated method
+
+- **For:** makes depth equal, removes the depth effect on richness
+- **Against:** throws data away
+- Single rarefied table is **not recommended for differential abundance testing**
+- Re-evaluated recently: **repeat many times and average** for alpha and beta diversity
+
+::: notes
+
+**What to say.**
+
+- **Rarefaction is a tool, not a rule: it makes sense when you want to compare diversity between samples sequenced at different depths, and it is a poor fit for differential abundance testing on one rarefied table.**
+- The main argument against it is that it discards reads, and with them information.
+- The main argument for it is that it directly removes the artefact that we saw on the rarefaction curves.
+- Whatever you choose, **report it**: say whether you rarefied, at which depth and how many samples were lost.
+
+**Idea of the slide.** A short, balanced summary of a long-lasting controversy in microbial ecology. The OMA book describes it as follows: the main concern is that subsampling omits data (McMurdie and Holmes 2014; Schloss 2024), and for this reason rarefaction is generally discouraged for differential abundance testing performed on a single rarefied table. On the other hand, the method was proposed long ago (Sanders 1968; Hurlbert 1971) and has recently been re-evaluated (Schloss 2024), which showed that uneven depth can bias common alpha and beta diversity measures.
+
+**Teaching cues.** About 2 min. Invite discussion: "Would you rarefy before computing alpha diversity? Before a differential abundance test?" Transition: summary.
+
+:::
+
+## Take-home
+
+- Sequencing depth varies between samples and affects the number of observed taxa
+- **Rarefaction curves** show whether depth is enough
+- **Rarefaction** = random subsampling of reads to a common depth
+- For alpha and beta diversity: **repeat many times and average**
+- In mia: `rarefyAssay()`
+
+::: notes
+
+**What to say.** (1) Depth is a technical variable that can create fake differences in richness. (2) A rarefaction curve that is still rising means that the sample is under-sampled. (3) Rarefaction equalises depth by random subsampling; samples below the chosen depth are dropped and the draw is random. (4) **For alpha and beta diversity, repeat the rarefaction many times and average the results.** (5) In mia, `rarefyAssay()` makes one rarefied table, stored as a new assay so the original counts stay available, and `addAlpha()` and `getDissimilarity()` can repeat and average with `niter`. Remind students that the method is debated and that the choice should be reported.
+
+**Idea of the slide.** Four messages to remember.
+
+**Teaching cues.** About 1 min. Optional check question: "In the toy picture, why did sample 2 not change?" Because it already had the smallest depth. Transition: where to read more.
+
+:::
+
+## Further reading {.smaller}
+
+- OMA online book: [Rarefaction](https://bioconductor.org/books/release/OMA/pages/transformation.html#sec-rarefaction)
+- Sanders (1968) *Marine benthic diversity: a comparative study.* The American Naturalist 102:243–282
+- Hurlbert (1971) *The nonconcept of species diversity: a critique and alternative parameters.* Ecology 52:577–586
+- McMurdie and Holmes (2014) *Waste not, want not: why rarefying microbiome data is inadmissible.* PLoS Comput Biol
+- Schloss (2024) *Rarefaction is currently the best approach to control for uneven sequencing effort in amplicon sequence analyses.* mSphere
+
+::: notes
+
+**What to say.** Point students to the OMA book first. The papers are for those who want the arguments of the debate in detail. Check the title and journal details of the papers before the session if you quote them.
+
+**Idea of the slide.** Where to read more: the rarefaction section of the OMA book (which also holds the code used in this deck) and the key papers that are cited there: the two early papers that introduced rarefaction, the critique by McMurdie and Holmes, and the recent re-evaluation by Schloss.
+
+**Teaching cues.** About 30 s. End of the deck.
+
+:::

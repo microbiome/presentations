@@ -1,0 +1,114 @@
+name: Build and deploy slides
+
+# Each slide deck is built in its own job and cached on a hash of that deck, the images it uses, and the
+# shared files (theme, R/, _quarto.yml, DESCRIPTION, references). Changing one deck, or a figure, rebuilds only
+# the decks involved; changing the theme or DESCRIPTION rebuilds all. Pull requests build but do not deploy.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.list.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          r-version: release
+      - name: Check that slides only contain content (style comes from theme/)
+        run: Rscript scripts/check-slides.R
+      - id: list
+        run: echo "matrix=$(Rscript scripts/plan.R)" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: plan
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Restore the built deck if nothing it depends on changed
+        id: cache
+        uses: actions/cache@v4
+        with:
+          path: _site/slides/${{ matrix.slide }}.html
+          key: slide-${{ matrix.slide }}-${{ matrix.hash }}-${{ hashFiles('_quarto.yml', 'theme/**', 'assets/**', 'R/**', 'references.bib', 'DESCRIPTION') }}
+
+      - uses: quarto-dev/quarto-actions/setup@v2
+        if: steps.cache.outputs.cache-hit != 'true'
+      - uses: r-lib/actions/setup-r@v2
+        if: steps.cache.outputs.cache-hit != 'true'
+        with:
+          r-version: release            # Bioconductor release matching this R is used by pak
+          use-public-rspm: true
+      - uses: actions/setup-java@v4       # bartMachine
+        if: steps.cache.outputs.cache-hit != 'true'
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: r-lib/actions/setup-r-dependencies@v2   # installs everything in DESCRIPTION (CRAN + Bioconductor)
+        if: steps.cache.outputs.cache-hit != 'true'
+        with:
+          cache-version: 1
+
+      - name: Render
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: quarto render slides/${{ matrix.slide }}.qmd   # decks are self-contained: one HTML file
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: slide-${{ matrix.slide }}
+          path: _site/slides/${{ matrix.slide }}.html
+          retention-days: 1
+
+  site:
+    needs: build
+    # Publish the decks that built even if one failed (the failed deck is still shown as a failed job above)
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          use-public-rspm: true
+      - uses: quarto-dev/quarto-actions/setup@v2
+      - run: Rscript -e 'install.packages(c("yaml", "knitr", "rmarkdown"))'
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          pattern: slide-*
+      - name: Assemble the site (home page + all decks)
+        run: |
+          mkdir -p _site/slides
+          mv artifacts/slide-*/*.html _site/slides/
+          quarto render index.qmd
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    needs: site
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
