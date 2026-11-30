@@ -91,7 +91,7 @@ jobs:
         with:
           use-public-rspm: true
       - uses: quarto-dev/quarto-actions/setup@v2
-      - run: Rscript -e 'install.packages(c("yaml", "knitr", "rmarkdown"))'
+      - run: Rscript -e 'install.packages(c("yaml", "knitr", "rmarkdown", "ragg"))'   # ragg: figure device set in _quarto.yml
       - uses: actions/download-artifact@v4
         with:
           path: artifacts
