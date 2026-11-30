@@ -9,7 +9,6 @@ Depends:
     R (>= 4.5)
 Imports:
     ade4,
-    anansi,
     ape,
     bartMachine,
     bayesplot,
