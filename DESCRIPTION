@@ -56,5 +56,3 @@ Imports:
     vegan,
     webshot2,
     yaml
-Remotes:
-    himelmallick/IntegratedLearner
