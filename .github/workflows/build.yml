@@ -1,9 +1,10 @@
 name: Build and deploy slides
 
-# plan:  list the decks.
-# deps:  install all R packages once (setup-r-dependencies saves them to the Actions cache).
-# build: one job per deck; restores the packages from the cache instead of installing them again.
-# site:  assemble the home page and the decks. deploy: publish (main only).
+# plan:   decks to build (those without archive/<deck>.html, see README)
+# deps:   install the R packages once and cache them
+# build:  one job per deck, using the cached packages
+# site:   frozen decks + built decks + home page
+# deploy: GitHub Pages, main only
 
 on:
   push:
@@ -28,15 +29,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - id: list
-        run: echo "matrix=$(ls slides/*.qmd | xargs -n1 basename -s .qmd | jq -R . | jq -sc .)" >> "$GITHUB_OUTPUT"
+        run: |
+          for f in slides/*.qmd; do d=$(basename "$f" .qmd); [ -f "archive/$d.html" ] || echo "$d"; done \
+            | jq -R . | jq -sc . | sed 's/^/matrix=/' >> "$GITHUB_OUTPUT"
 
   deps:
     runs-on: ubuntu-latest
-    # The Bioconductor container ships matching R and Bioconductor versions
     container: ghcr.io/bioconductor/bioconductor:devel
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4       # bartMachine (needed when installing rJava-based packages)
+      - uses: actions/setup-java@v4       # bartMachine
         with:
           distribution: temurin
           java-version: 21
@@ -44,7 +46,7 @@ jobs:
       # snapshot in the Bioconductor devel container. Remove once the snapshot includes them.
       - name: Install treelayout and tidytree from CRAN
         run: Rscript -e 'install.packages(c("treelayout", "tidytree"), repos = "https://cloud.r-project.org")'
-      - uses: r-lib/actions/setup-r-dependencies@v2   # installs everything in DESCRIPTION and caches it
+      - uses: r-lib/actions/setup-r-dependencies@v2   # everything in DESCRIPTION
         with:
           cache-version: 1
       - name: Check that slides only contain content (style comes from theme/)
@@ -52,8 +54,9 @@ jobs:
 
   build:
     needs: [plan, deps]
+    if: needs.plan.outputs.matrix != '[]'
     runs-on: ubuntu-latest
-    container: ghcr.io/bioconductor/bioconductor:devel   # must match deps, or the cache will not be found
+    container: ghcr.io/bioconductor/bioconductor:devel   # same as deps, or the cache is not found
     strategy:
       fail-fast: false
       matrix:
@@ -67,9 +70,9 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
-      - name: Install treelayout and tidytree from CRAN (temporary, same as in deps)
+      - name: Install treelayout and tidytree from CRAN
         run: Rscript -e 'install.packages(c("treelayout", "tidytree"), repos = "https://cloud.r-project.org")'
-      - uses: r-lib/actions/setup-r-dependencies@v2   # cache hit from deps: restores, installs nothing
+      - uses: r-lib/actions/setup-r-dependencies@v2   # restored from the cache made by deps
         with:
           cache-version: 1
       - name: Render
@@ -91,7 +94,7 @@ jobs:
         with:
           use-public-rspm: true
       - uses: quarto-dev/quarto-actions/setup@v2
-      - run: Rscript -e 'install.packages(c("yaml", "knitr", "rmarkdown", "ragg"))'   # ragg: figure device set in _quarto.yml
+      - run: Rscript -e 'install.packages(c("yaml", "knitr", "rmarkdown", "ragg"))'
       - uses: actions/download-artifact@v4
         with:
           path: artifacts
@@ -99,7 +102,10 @@ jobs:
       - name: Assemble the site (home page + all decks)
         run: |
           mkdir -p _site/slides
-          mv artifacts/slide-*/*.html _site/slides/
+          # frozen decks
+          if [ -d archive ]; then cp archive/*.html _site/slides/; fi
+          # decks built in this run
+          if [ -d artifacts ]; then mv artifacts/slide-*/*.html _site/slides/; fi
           quarto render index.qmd
       - uses: actions/upload-pages-artifact@v3
         with:
