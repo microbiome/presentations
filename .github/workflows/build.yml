@@ -112,7 +112,8 @@ jobs:
           path: _site
 
   deploy:
-    if: github.ref == 'refs/heads/main'
+    # Not just success(): a failed deck must not block publishing the others
+    if: ${{ !cancelled() && needs.site.result == 'success' && github.ref == 'refs/heads/main' }}
     needs: site
     runs-on: ubuntu-latest
     environment:
