@@ -16,8 +16,7 @@ format:
   revealjs:
     theme: [default, theme/mia.scss]
     css: theme/tokens.css
-    revealjs-plugins:
-        include-in-header: theme/theme-toggle.html
+    include-in-header: theme/theme-toggle.html
     embed-resources: true
     logo: assets/mia_logo.png
     footer: <https://microbiome.github.io/>
