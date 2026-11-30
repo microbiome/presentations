@@ -1,5 +1,10 @@
 name: Build and deploy slides
 
+# plan:  list the decks.
+# deps:  install all R packages once (setup-r-dependencies saves them to the Actions cache).
+# build: one job per deck; restores the packages from the cache instead of installing them again.
+# site:  assemble the home page and the decks. deploy: publish (main only).
+
 on:
   push:
     branches: [main]
@@ -16,41 +21,93 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  build:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.list.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: list
+        run: echo "matrix=$(ls slides/*.qmd | xargs -n1 basename -s .qmd | jq -R . | jq -sc .)" >> "$GITHUB_OUTPUT"
+
+  deps:
     runs-on: ubuntu-latest
     # The Bioconductor container ships matching R and Bioconductor versions
     container: ghcr.io/bioconductor/bioconductor:devel
     steps:
       - uses: actions/checkout@v4
-
-      - name: Install jq and wget (needed by the Quarto setup action)
-        run: apt-get update && apt-get install -y jq wget
-      - uses: quarto-dev/quarto-actions/setup@v2
-      - uses: actions/setup-java@v4       # bartMachine
+      - uses: actions/setup-java@v4       # bartMachine (needed when installing rJava-based packages)
         with:
           distribution: temurin
           java-version: 21
-
       # Temporary: ggtree needs treelayout and tidytree (>= 0.4.9), newer than the CRAN
       # snapshot in the Bioconductor devel container. Remove once the snapshot includes them.
       - name: Install treelayout and tidytree from CRAN
         run: Rscript -e 'install.packages(c("treelayout", "tidytree"), repos = "https://cloud.r-project.org")'
-      - uses: r-lib/actions/setup-r-dependencies@v2   # installs everything in DESCRIPTION
+      - uses: r-lib/actions/setup-r-dependencies@v2   # installs everything in DESCRIPTION and caches it
         with:
           cache-version: 1
-
       - name: Check that slides only contain content (style comes from theme/)
         run: Rscript scripts/check-slides.R
-      - name: Render the home page and all decks
-        run: quarto render
 
+  build:
+    needs: [plan, deps]
+    runs-on: ubuntu-latest
+    container: ghcr.io/bioconductor/bioconductor:devel   # must match deps, or the cache will not be found
+    strategy:
+      fail-fast: false
+      matrix:
+        slide: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install jq and wget (needed by the Quarto setup action)
+        run: apt-get update && apt-get install -y jq wget
+      - uses: quarto-dev/quarto-actions/setup@v2
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Install treelayout and tidytree from CRAN (temporary, same as in deps)
+        run: Rscript -e 'install.packages(c("treelayout", "tidytree"), repos = "https://cloud.r-project.org")'
+      - uses: r-lib/actions/setup-r-dependencies@v2   # cache hit from deps: restores, installs nothing
+        with:
+          cache-version: 1
+      - name: Render
+        run: quarto render slides/${{ matrix.slide }}.qmd   # decks are self-contained: one HTML file
+      - uses: actions/upload-artifact@v4
+        with:
+          name: slide-${{ matrix.slide }}
+          path: _site/slides/${{ matrix.slide }}.html
+          retention-days: 1
+
+  site:
+    needs: build
+    # Publish the decks that built even if one failed (the failed deck is still shown as a failed job above)
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          use-public-rspm: true
+      - uses: quarto-dev/quarto-actions/setup@v2
+      - run: Rscript -e 'install.packages(c("yaml", "knitr", "rmarkdown"))'
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          pattern: slide-*
+      - name: Assemble the site (home page + all decks)
+        run: |
+          mkdir -p _site/slides
+          mv artifacts/slide-*/*.html _site/slides/
+          quarto render index.qmd
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
 
   deploy:
     if: github.ref == 'refs/heads/main'
-    needs: build
+    needs: site
     runs-on: ubuntu-latest
     environment:
       name: github-pages
