@@ -1,0 +1,377 @@
+---
+title: Microbiome data science workflow
+subtitle: CSC course, Nov 28 – Dec 2, 2022
+author: Leo Lahti
+date: "2022-11-28"
+title-slide-attributes:
+  data-notes: "An archived lecture from the CSC course on microbiome data science (28 Nov – 2 Dec 2022), converted from the original ODP slides. Text slides were rewritten in markdown; figure- and diagram-heavy slides are shown as images of the original. Sections: the workflow, the package ecosystem, exercises, open data science and supplementary material. Heads-up for the teacher: it is an older lecture, so some function names have changed since 2022 (e.g. transformSamples() is now transformAssay(), calculateUnifrac() is now getDissimilarity() with method = 'unifrac'). For an up-to-date version of the same topic, see the workflow deck (workflow.html)."
+---
+
+## {background-image="figures/2022-11-csc/slide02.jpg" background-size="contain"}
+
+## {background-image="figures/2022-11-csc/slide03.jpg" background-size="contain"}
+
+## Common study designs {.smaller}
+
+- **Case-control & Intervention** — targeted experimental testing
+- **Cross-sectional** — population (cohort) studies
+- **Prospective** — long-term follow-ups
+- **Longitudinal** — ecosystem dynamics
+
+::: notes
+The main study designs in microbiome research. Case-control and intervention studies test a targeted hypothesis; cross-sectional cohorts describe variation in a population; prospective studies follow people over years; longitudinal time series show how the ecosystem changes. The design decides which analyses make sense later on.
+:::
+
+## Microbiome data properties {.smaller}
+
+:::: {.columns}
+::: {.column width="35%"}
+- Sparse
+- Non-Gaussian
+- Overdispersed
+- Compositional
+- Complex
+- Stochastic
+- Hierarchical
+:::
+::: {.column width="65%"}
+![Heteroscedasticity; data: HITChip Atlas [@Lahti2014]](figures/2022-11-csc/heteroscedasticity.jpg){width=28% fig-alt="Scatter plot from the HITChip Atlas in which the variance of taxon abundance changes with its mean."}
+
+![Compositionality [@Vandeputte2017]](figures/2022-11-csc/compositionality.jpg){width=56% fig-alt="Relative and quantitative microbiome profiles compared: relative abundances hide differences in total microbial load."}
+:::
+::::
+
+::: notes
+Why microbiome data need their own methods. Most taxa are absent from most samples (sparse); counts are skewed and overdispersed, not Gaussian; the variance depends on the mean (heteroscedasticity, top figure); and sequencing gives only relative abundances, so the data are compositional (bottom figure: relative profiles can hide large differences in microbial load). The data are also hierarchical (taxonomy, phylogeny) and partly stochastic.
+:::
+
+## {background-image="figures/2022-11-csc/slide06.jpg" background-size="contain"}
+
+## Workflow for community analysis {.smaller}
+
+:::: {.columns}
+::: {.column width="40%"}
+- **Data import**
+  - Container preparation
+  - Sanity check (components)
+- **Data analysis**
+  - Alpha & beta diversity
+  - Differential abundance
+  - Etc.
+- **Reporting**
+  - Summaries
+  - Reproducible reporting
+:::
+::: {.column width="60%"}
+![Bioconductor workflow for microbiome data analysis [@Callahan2016]](figures/2022-11-csc/f1000_workflow.png){width=60% fig-alt="Screenshot of the article Bioconductor Workflow for Microbiome Data Analysis by Callahan et al., F1000Research 2016."}
+
+![R for Data Science [@Wickham2023]](figures/r4ds_data_science_visualize.png){width=70% fig-alt="Data science workflow: import, tidy, then an understand loop of transform, visualize and model, followed by communicate; programming surrounds all steps."}
+:::
+::::
+
+::: notes
+The three stages of a community analysis: import the data into a container and check its components; analyse it (diversity, differential abundance and so on); and report the results reproducibly. The same idea appears in the Bioconductor microbiome workflow by Callahan et al. and in the general data science cycle of R for Data Science.
+:::
+
+## {background-image="figures/2022-11-csc/slide09.jpg" background-size="contain"}
+
+## {background-image="figures/2022-11-csc/slide10.jpg" background-size="contain"}
+
+## Data analysis & visualization {.smaller}
+
+:::: {.columns}
+::: {.column width="40%"}
+- [**Data import**]{style="color: var(--muted);"}
+  - [Container preparation]{style="color: var(--muted);"}
+  - [Sanity check (components)]{style="color: var(--muted);"}
+- **Data analysis**
+  - Alpha & beta diversity
+  - Differential abundance
+  - Etc.
+- [**Reporting**]{style="color: var(--muted);"}
+  - [Summaries]{style="color: var(--muted);"}
+  - [Reproducible reporting]{style="color: var(--muted);"}
+:::
+::: {.column width="60%"}
+![](figures/2022-11-csc/analysis_viz.png){width=68% fig-alt="Example visualizations from a microbiome data analysis."}
+:::
+::::
+
+::: notes
+Focus on the middle stage: data analysis and visualization. Import and reporting are faded out; this part of the course concentrates on exploring and analysing the data.
+:::
+
+## Typical tasks in community analysis {.smaller}
+
+:::: {.columns}
+::: {.column width="55%"}
+**Standard:**
+
+- Community diversity (alpha diversity)
+- Community similarity (beta diversity)
+- Differential abundance analysis
+
+**Frequent:**
+
+- Community typing
+- Co-occurrence networks
+- Phylogenetic balances
+:::
+::: {.column width="45%"}
+![](figures/2022-11-csc/community_tasks.png){fig-alt="Examples of typical community analysis tasks."}
+:::
+::::
+
+::: notes
+The standard trio of a community analysis is alpha diversity (within a sample), beta diversity (between samples) and differential abundance. Frequent additions are community typing (clustering samples into community types), co-occurrence networks and phylogenetic balances.
+:::
+
+## {background-image="figures/2022-11-csc/slide13.jpg" background-size="contain"}
+
+## Workflow for community analysis {.smaller}
+
+**Data import**
+
+- Container preparation
+- Sanity check (components)
+
+**Data analysis**
+
+- Exploration
+- Analysis & modeling
+
+**Reporting**
+
+- Summaries
+- Reproducible reporting
+
+::: notes
+Recap of the workflow, now with analysis split into exploration and modelling. The following slides go through the steps.
+:::
+
+## {background-image="figures/2022-11-csc/slide15.jpg" background-size="contain"}
+
+## {background-image="figures/2022-11-csc/slide16.jpg" background-size="contain"}
+
+## {background-image="figures/2022-11-csc/slide17.jpg" background-size="contain"}
+
+# Microbiome package ecosystem
+
+## {background-image="figures/2022-11-csc/slide19.jpg" background-size="contain"}
+
+## {background-image="figures/2022-11-csc/slide20.jpg" background-size="contain"}
+
+## {background-image="figures/2022-11-csc/slide21.jpg" background-size="contain"}
+
+## {background-image="figures/2022-11-csc/slide22.jpg" background-size="contain"}
+
+## {background-image="figures/2022-11-csc/slide23.jpg" background-size="contain"}
+
+## {background-image="figures/2022-11-csc/slide24.jpg" background-size="contain"}
+
+## {background-image="figures/2022-11-csc/slide25.jpg" background-size="contain"}
+
+## {background-image="figures/2022-11-csc/slide26.jpg" background-size="contain"}
+
+## {background-image="figures/2022-11-csc/slide27.jpg" background-size="contain"}
+
+## {background-image="figures/2022-11-csc/slide28.jpg" background-size="contain"}
+
+## {background-image="figures/2022-11-csc/slide29.jpg" background-size="contain"}
+
+## mia: example methods {.smaller}
+
+**Compositional (Aitchison) transformations:**
+
+```r
+x <- transformSamples(tse, method = "clr", pseudocount = 1)
+```
+
+[Takes advantage of vegan transformations.]{.smaller}
+
+**Phylogeny-aware distance metrics:**
+
+```r
+calculateUnifrac(tse, weighted = TRUE)
+```
+
+[Unifrac method by Rob Knight. Initial R/Bioc design for phyloseq Paul J. McMurdie. Adapted for mia/TreeSummarizedExperiment by Felix G.M. Ernst.]{.smaller}
+
+::: notes
+Two examples of methods in mia. The clr transformation handles compositionality; UniFrac is a distance that uses the phylogenetic tree. Note that the 2022 function names are shown: today they are `transformAssay(tse, method = "clr", pseudocount = 1)` and `getDissimilarity(tse, method = "unifrac", weighted = TRUE)`.
+:::
+
+## {background-image="figures/2022-11-csc/slide31.jpg" background-size="contain"}
+
+## {background-image="figures/2022-11-csc/slide32.jpg" background-size="contain"}
+
+## {background-image="figures/2022-11-csc/slide33.jpg" background-size="contain"}
+
+## {background-image="figures/2022-11-csc/slide34.jpg" background-size="contain"}
+
+## {background-image="figures/2022-11-csc/slide35.jpg" background-size="contain"}
+
+# Exercises
+
+## {background-image="figures/2022-11-csc/slide37.jpg" background-size="contain"}
+
+## {background-image="figures/2022-11-csc/slide38.jpg" background-size="contain"}
+
+# Open data science
+
+## {background-image="figures/2022-11-csc/slide39.jpg" background-size="contain"}
+
+## {background-image="figures/2022-11-csc/slide40.jpg" background-size="contain"}
+
+## {background-image="figures/2022-11-csc/slide41.jpg" background-size="contain"}
+
+## {background-image="figures/2022-11-csc/slide42.jpg" background-size="contain"}
+
+## {background-image="figures/2022-11-csc/slide43.jpg" background-size="contain"}
+
+## {background-image="figures/2022-11-csc/slide44.jpg" background-size="contain"}
+
+## {background-image="figures/2022-11-csc/slide45.jpg" background-size="contain"}
+
+## {background-image="figures/2022-11-csc/slide46.jpg" background-size="contain"}
+
+## {background-image="figures/2022-11-csc/slide47.jpg" background-size="contain"}
+
+## {background-image="figures/2022-11-csc/slide48.jpg" background-size="contain"}
+
+## {background-image="figures/2022-11-csc/slide49.jpg" background-size="contain"}
+
+## {background-image="figures/2022-11-csc/slide50.jpg" background-size="contain"}
+
+## {background-image="figures/2022-11-csc/slide51.jpg" background-size="contain"}
+
+## {background-image="figures/2022-11-csc/slide52.jpg" background-size="contain"}
+
+## {background-image="figures/2022-11-csc/slide53.jpg" background-size="contain"}
+
+## {background-image="figures/2022-11-csc/slide54.jpg" background-size="contain"}
+
+## {background-image="figures/2022-11-csc/slide55.jpg" background-size="contain"}
+
+## {background-image="figures/2022-11-csc/slide56.jpg" background-size="contain"}
+
+## {background-image="figures/2022-11-csc/slide57.jpg" background-size="contain"}
+
+## {background-image="figures/2022-11-csc/slide58.jpg" background-size="contain"}
+
+# Supplementary material
+
+## {background-image="figures/2022-11-csc/slide59.jpg" background-size="contain"}
+
+## {background-image="figures/2022-11-csc/slide60.jpg" background-size="contain"}
+
+## Typical study designs {.smaller}
+
+- Case-control studies
+- Interventions
+- Cross-sectional population cohorts
+- Prospective follow-ups
+- Longitudinal time series
+- Multi-omics
+
+::: notes
+Supplementary recap of study designs, from targeted case-control and intervention studies to population cohorts, long-term follow-ups, time series and multi-omics.
+:::
+
+## {background-image="figures/2022-11-csc/slide62.jpg" background-size="contain"}
+
+## Lecture: Key concepts {.smaller}
+
+- special properties of microbiome data
+- data science workflows
+
+- alpha diversity
+- beta diversity
+- differential abundance
+
+::: notes
+Key concepts of the lecture: the special properties of microbiome data, data science workflows, and the three standard analyses (alpha diversity, beta diversity, differential abundance).
+:::
+
+## {background-image="figures/2022-11-csc/slide64.jpg" background-size="contain"}
+
+## {background-image="figures/2022-11-csc/slide65.jpg" background-size="contain"}
+
+## {background-image="figures/2022-11-csc/slide66.jpg" background-size="contain"}
+
+## {background-image="figures/2022-11-csc/slide67.jpg" background-size="contain"}
+
+## {background-image="figures/2022-11-csc/slide68.jpg" background-size="contain"}
+
+## {.center}
+
+> "I have begun to think that no one ought to publish biometric results, without lodging a well arranged and well bound manuscript copy of all his data, in some place where it should be accessible, under reasonable restrictions, to those who desire to verify his work."
+
+Francis Galton [-@Galton1901], *Biometrika* 1(1): 7–10.
+
+::: notes
+An early call for open data: already in the first issue of Biometrika, Galton asked that the data behind published results be archived where others can check them. Use it to open the discussion on open and reproducible data science.
+:::
+
+## {background-image="figures/2022-11-csc/slide70.jpg" background-size="contain"}
+
+## {background-image="figures/2022-11-csc/slide71.jpg" background-size="contain"}
+
+## {background-image="figures/2022-11-csc/slide72.jpg" background-size="contain"}
+
+## {background-image="figures/2022-11-csc/slide73.jpg" background-size="contain"}
+
+## {background-image="figures/2022-11-csc/slide74.jpg" background-size="contain"}
+
+## {background-image="figures/2022-11-csc/slide75.jpg" background-size="contain"}
+
+## Task {.smaller}
+
+Create a clear reproducible report of the example data, including the following aspects:
+
+- Data import
+- Data exploration & summaries
+- Alpha diversity
+- Beta diversity
+- Differential abundance analysis
+- **Conclusions**
+
+::: notes
+The course task: a reproducible report on the example data that covers import, exploration, alpha and beta diversity and differential abundance, and ends with conclusions. Stress that the conclusions are part of the task.
+:::
+
+## {background-image="figures/2022-11-csc/slide77.jpg" background-size="contain"}
+
+## {background-image="figures/2022-11-csc/slide78.jpg" background-size="contain"}
+
+## {background-image="figures/2022-11-csc/slide79.jpg" background-size="contain"}
+
+## {background-image="figures/2022-11-csc/slide80.jpg" background-size="contain"}
+
+## {background-image="figures/2022-11-csc/slide81.jpg" background-size="contain"}
+
+## {background-image="figures/2022-11-csc/slide82.jpg" background-size="contain"}
+
+## {background-image="figures/2022-11-csc/slide83.jpg" background-size="contain"}
+
+## {background-image="figures/2022-11-csc/slide84.jpg" background-size="contain"}
+
+## {background-image="figures/2022-11-csc/slide85.jpg" background-size="contain"}
+
+## {background-image="figures/2022-11-csc/slide86.jpg" background-size="contain"}
+
+## Example / demonstration data sets
+
+- R packages (mia, miaViz, miaTime)
+- curatedMetagenomicData
+- microbiomeDataSets
+- MGnifyR
+
+::: notes
+Where to find example data: built-in data sets in mia, miaViz and miaTime; curatedMetagenomicData and microbiomeDataSets on Bioconductor; and MGnifyR for data from the MGnify database.
+:::
+
+## {background-image="figures/2022-11-csc/slide88.jpg" background-size="contain"}
+
+## {background-image="figures/2022-11-csc/slide89.jpg" background-size="contain"}
+
