@@ -28,6 +28,7 @@ Imports:
     ggtree,
     IntegratedLearner,
     knitr,
+    LimROTS,
     lubridate,
     maaslin3,
     magick,
@@ -36,6 +37,7 @@ Imports:
     mia,
     miaViz,
     MultiAssayExperiment,
+    multiomics,
     patchwork,
     PMA,
     pheatmap,
@@ -55,3 +57,5 @@ Imports:
     vegan,
     webshot2,
     yaml
+Remotes:
+    microbiome/multiomics

@@ -1,0 +1,714 @@
+---
+date: "2026-12-14"
+title: Orchestrating Microbiome Analysis with Bioconductor
+subtitle: Microbiome hangout, December 2026
+execute:
+  echo: true
+  warning: false
+  message: false
+title-slide-attributes:
+  data-notes: "**What to say:** welcome; a one-hour tour of what is new in the Bioconductor microbiome ecosystem (OMA). **Idea of the deck:** each section has one idea slide and one live-coding slide; the code on the slides is exactly what you type. **Teaching cues:** the agenda is the clock. Next: welcome slide."
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(1)
+```
+
+## {.title-hero background-color="#1a81c2" background-image="figures/oma.png" background-opacity="0.18" background-size="cover"}
+
+::: kicker
+Microbiome hangout · December 14, 2026
+:::
+
+::: big
+What is new in<br>Orchestrating Microbiome Analysis
+:::
+
+::: {.logo-strip .on-dark}
+![](figures/mia_logo.png){fig-alt="mia logo"}
+![](figures/bioconductor_logo_rgb.jpg){fig-alt="Bioconductor logo"}
+![](figures/University_of_Turku.png){fig-alt="University of Turku logo"}
+![](figures/bioinfo_society.jpg){fig-alt="Finnish Society for Bioinformatics logo"}
+:::
+
+::: notes
+
+**What to say:** one hour, one main point per topic, and live code you can copy from the slides.
+
+~1 min.
+
+**Idea of the slide:** the welcome slide with the event, date, title and logos.
+
+**Teaching cues:** ask who uses R, and who has used mia or phyloseq. Next: agenda.
+
+:::
+
+## Agenda
+
+| Time | Topic |
+|-------|----------------------------------------------|
+| 00–10 | Bioconductor, OMA and `TreeSummarizedExperiment` |
+| 10–20 | Alpha diversity: phylogeny-aware indices |
+| 20–30 | Differential prevalence analysis |
+| 30–40 | Multi-omics methods |
+| 40–50 | Other advances: OMA book, miaTime, omicsbase |
+| 50–55 | Q&A |
+| 55–60 | Community |
+
+::: notes
+
+**What to say:** walk through the rows quickly; questions welcome any time.
+
+~0.5 min.
+
+**Idea of the slide:** the timetable of the hour.
+
+:::
+
+# Bioconductor and OMA
+
+::: notes
+
+**Idea of the slide:** section divider, 00–10 min.
+
+:::
+
+## Bioconductor
+
+**Packages share the same data containers, so they work together.**
+
+- Open-source R packages for biological data
+- Peer-reviewed
+- Open community
+
+::: notes
+
+**What to say:** **the key idea is shared data containers**: the output of one package is the input of another, without conversion.
+
+~2 min.
+
+**Idea of the slide:** the main point in bold, and three facts: open-source R packages for biological data; peer-reviewed and released together twice a year; an open community.
+
+:::
+
+## Orchestrating Microbiome Analysis (OMA)
+
+:::: {.columns}
+
+::: {.column width="50%"}
+
+- **mia** package family
+- **OMA book**: runnable examples
+- Methods from an international community
+
+:::
+
+::: {.column width="50%"}
+[![](figures/oma_publication.png){fig-alt="Screenshot of the bioRxiv preprint Orchestrating Microbiome Analysis with Bioconductor."}](https://www.biorxiv.org/content/10.1101/2025.10.29.685036)
+:::
+
+::::
+
+::: notes
+
+**What to say:** OMA is **software plus a book**: the mia packages and the online book that shows how to use them. When you need a method, start from the book.
+
+~2 min.
+
+**Idea of the slide:** left: the mia package family, the OMA book and the preprint (Borman et al. 2025), with the book link. Right: the preprint screenshot (a link).
+
+:::
+
+## TreeSummarizedExperiment [@Huang2021]
+
+:::: {.columns}
+
+::: {.column width="55%"}
+![](figures/TreeSE.png){fig-alt="Schematic of the TreeSummarizedExperiment class: assays, rowData, colData, rowTree and other slots."}
+:::
+
+::: {.column width="45%"}
+
+**One object for the abundance table, taxonomy, sample data and tree.**
+:::
+
+::::
+
+::: notes
+
+**What to say:** **one object instead of separate files.** Assays hold the abundance tables, rowData the taxonomy, colData the sample metadata, rowTree the phylogeny. Subsetting samples or taxa subsets everything at once. The tree is used in the next section.
+
+~2 min.
+
+**Idea of the slide:** the TreeSE schematic (Huang et al. 2021) and the main point.
+
+:::
+
+## Live: TreeSE {.smaller}
+
+```{r}
+#| label: live_treese
+library(mia)
+
+data("Tengeler2020")
+tse <- Tengeler2020
+tse
+```
+
+::: notes
+
+**What to say:** point to the parts in the printout: assays (counts), rowData (taxonomy), colData (sample data: patient_status, cohort), rowTree (the phylogeny with 151 leaves).
+
+~2 min live.
+
+**Idea of the slide:** load mia and the Tengeler2020 example data (ADHD and control, 27 samples) and print the object.
+
+**Teaching cues:** keep this R session open; the next sections continue from the same `tse`.
+
+:::
+
+# Alpha diversity
+
+::: notes
+
+**Idea of the slide:** section divider, 10–20 min.
+
+:::
+
+## Why use the tree?
+
+**Same richness, same Shannon, but B is more diverse: its species span more of the tree.**
+
+```{r}
+#| label: why_tree
+#| echo: false
+#| fig-alt: "Two communities on the same eight-species tree, each with three species. In A the three species are close relatives in one clade and cover few branches; in B they are spread across the tree and cover many branches."
+#| fig-width: 9
+#| fig-height: 3.6
+suppressMessages({library(ape); library(ggplot2); library(ggtree); library(patchwork)})
+tr <- read.tree(text = "(((t1:1,t2:1):1,(t3:1,t4:1):1):1,((t5:1,t6:1):1,(t7:1,t8:1):1):1);")
+panel <- function(present, title) {
+  root <- Ntip(tr) + 1
+  nodes <- unique(unlist(lapply(match(present, tr$tip.label), function(i) nodepath(tr, root, i))))
+  nodes <- setdiff(nodes, if (length(present) > 1) integer(0) else root)
+  # minimal subtree: drop path above the most recent common ancestor
+  mrca <- getMRCA(tr, present)
+  above <- setdiff(nodepath(tr, root, mrca), mrca)
+  nodes <- setdiff(nodes, above)
+  d <- data.frame(node = 1:(Ntip(tr) + tr$Nnode))
+  d$on <- d$node %in% setdiff(nodes, mrca)
+  d$present <- d$node %in% match(present, tr$tip.label)
+  ggtree(tr, aes(colour = on), linewidth = 1.6) %<+% d +
+    geom_tippoint(aes(subset = present), size = 6, colour = "#704214") +
+    scale_colour_manual(values = c(`FALSE` = "grey80", `TRUE` = "#1a81c2"), guide = "none") +
+    ggtitle(title) + theme(plot.title = element_text(hjust = 0.5, size = 20, face = "bold"))
+}
+p <- panel(c("t1", "t2", "t3"), "A: close relatives") | panel(c("t1", "t5", "t8"), "B: distant species")
+p
+```
+
+::: notes
+
+**What to say:** **classical indices treat all species as equally different.** Both communities have three equally abundant species, so richness and Shannon are identical. But A has three close relatives (for example three species of the same genus), while B has three species from distant lineages. Biologically B is more diverse: more evolutionary history, likely more different functions. Only an index that uses the tree sees this. The blue branches are what Faith's index sums: B covers much more of the tree than A.
+
+~2 min.
+
+**Idea of the slide:** the main point and a schematic of the same eight-species tree twice. In A, three neighbouring tips are present (brown dots) and the blue branches connecting them are short; in B, three tips from different parts of the tree are present and the blue branches cover most of the tree.
+
+**Teaching cues:** ask the audience which community they would call more diverse before revealing the point. Next: the indices.
+
+:::
+
+## Phylogeny-aware alpha diversity
+
+**Three indices that use the tree.**
+
+::: {.cards}
+
+::: {.card .navy}
+[Faith]{.card-title}
+
+Richness on the tree
+:::
+
+::: {.card .teal}
+[Allen]{.card-title}
+
+**New:** Shannon on the tree [@Allen2009]
+:::
+
+::: {.card .coral}
+[Rao]{.card-title}
+
+**New:** Simpson's evenness on the tree [@Rao1982]
+:::
+
+:::
+
+::: notes
+
+**What to say:** classical indices treat all species as equally different. **Phylogeny-aware indices use the tree.** Each one extends a familiar index: **Faith is richness on the tree** (the total branch length of the taxa present, the blue branches on the previous slide). **Allen is Shannon on the tree** and **Rao is Simpson's evenness on the tree**: they also use abundances, so a community where the abundant taxa are distant relatives scores high. Allen and Rao are new in mia.
+
+~3 min.
+
+**Idea of the slide:** three cards pairing each phylogenetic index with the classical index it extends: Faith (richness on the tree), Allen (new, Shannon on the tree) and Rao (new, Simpson's evenness on the tree).
+
+:::
+
+## Live: alpha diversity
+
+```{r}
+#| label: live_alpha
+#| output-location: slide
+#| fig-alt: "Boxplot of Allen's phylogenetic diversity by patient status (ADHD versus control) in the Tengeler2020 data."
+#| fig-width: 6
+#| fig-height: 3.5
+library(miaViz)
+
+indices <- c("faith_diversity", "allen_diversity", "rao_diversity")
+tse <- addAlpha(tse, index = indices)
+
+plotBoxplot(
+    tse,
+    col.var = "allen_diversity",
+    x = "patient_status"
+)
+```
+
+::: notes
+
+**What to say:** **one call; the indices read the tree from the object** and are stored in colData next to the sample data. Try col.var = "rao_diversity" or "faith_diversity" live.
+
+~4 min live.
+
+**Idea of the slide:** addAlpha() computes Faith, Allen and Rao; plotBoxplot() plots Allen's index by ADHD versus control. Descriptive only, no test.
+
+**Teaching cues:** more in the OMA chapter "Alpha diversity".
+
+:::
+
+# Differential prevalence analysis
+
+::: notes
+
+**Idea of the slide:** section divider, 20–30 min.
+
+:::
+
+## Abundance or prevalence?
+
+| | Question |
+|---------------------|----------------------------------------|
+| Differential **abundance** | Is there **more** of the taxon? |
+| Differential **prevalence** | Is the taxon **present more often**? |
+
+**Microbiome data are mostly zeros: presence/absence carries much of the signal** [@Pelto2025; @Nickols2026]
+
+::: notes
+
+**What to say:** **DAA asks "how much", DPA asks "is it there".** They are complementary. In sparse data many real differences are about presence: logistic regression on presence/absence gave replicable results in a benchmark of dozens of datasets (Pelto et al. 2025), and in MaAsLin 3's reanalysis of IBD data most associations were prevalence associations (Nickols et al. 2026).
+
+~3 min.
+
+**Idea of the slide:** a two-row table contrasting the questions, and the main point.
+
+:::
+
+## Tools
+
+::: {.cards}
+
+::: {.card .navy}
+[maaslin3]{.card-title}
+
+Abundance **and** prevalence [@Nickols2026]
+:::
+
+::: {.card .teal}
+[DiPPER]{.card-title}
+
+Bayesian prevalence model [@Pelto2026]
+:::
+
+::: {.card .coral}
+[LimROTS]{.card-title}
+
+Reproducibility-optimized statistics [@Anwar2025]
+:::
+
+::: {.card .gold}
+[daa]{.card-title}
+
+Classical tests on TreeSE
+:::
+
+:::
+
+::: notes
+
+**What to say:** all four take a TreeSE.
+
+- **maaslin3**: one run gives both an abundance and a prevalence (logistic) model per taxon.
+- **DiPPER** (Pelto, Lahti et al.): dedicated Bayesian prevalence model; works even when a taxon is absent in one group, supports repeated measures, and handles multiple testing by shrinkage.
+- **LimROTS**: limma combined with the reproducibility-optimized test statistic, with covariates.
+- **daa**: our new package with classical tests (Wilcoxon, linear models, Firth logistic regression, ...) as one-line calls on TreeSE.
+
+**Heads-up for the teacher:** check the status of daa (GitHub, 0.99.0) before presenting.
+
+~3 min.
+
+**Idea of the slide:** four cards: maaslin3, DiPPER, LimROTS and daa.
+
+:::
+
+## Live: LimROTS {.smaller}
+
+```{r}
+#| label: live_limrots
+#| output-location: slide
+library(LimROTS)
+
+tse <- transformAssay(tse, method = "clr", pseudocount = 1)
+
+tse <- LimROTS(
+    tse,
+    assay.type = "clr",
+    meta.info = "patient_status",
+    group = "patient_status",
+    formula.str = "~ 0 + patient_status"
+)
+
+res <- rowData(tse)
+head(res[order(res$qvalue), c("corrected.logfc", "qvalue")])
+```
+
+::: notes
+
+**What to say:** **LimROTS takes the TreeSE directly and adds the results to rowData.** It needs log-scale data, so we clr-transform first. It combines limma's linear model with the reproducibility-optimized statistic: the bootstrap picks the statistic that gives the most reproducible ranking of taxa. corrected.logfc is the effect size, qvalue the multiplicity-adjusted significance.
+
+**Heads-up for the teacher:** it takes about half a minute (1000 bootstrap rounds); talk over it while it runs.
+
+~3 min live.
+
+**Idea of the slide:** clr-transform, run LimROTS on ADHD versus control, and print the taxa with the smallest q-values from rowData.
+
+**Teaching cues:** more in the OMA chapters "Differential abundance" and "Differential prevalence".
+
+:::
+
+# Multi-omics methods
+
+::: notes
+
+**Idea of the slide:** section divider, 30–40 min.
+
+:::
+
+## From simple to more complex
+
+::: flow
+[Mantel]{.step .navy}
+[Cross-correlation]{.step .gold}
+[Joint-RPCA]{.step .coral}
+:::
+
+| Method | Question |
+|---------------------|----------------------------------------|
+| Mantel test | Are the omics related **at all**? |
+| Cross-correlation | **Which features** go together? |
+| Joint-RPCA | What are the **shared patterns**? |
+
+::: notes
+
+**What to say:** **choose the method by the question, and start simple.** Mantel: are samples that are similar in one omic also similar in the other? Cross-correlation: every feature of one omic against every feature of the other. Joint-RPCA: one low-dimensional space for all omics. The multiomics package also has RDA, MiRKAT and LASSO with the same interface.
+
+~2 min.
+
+**Idea of the slide:** three steps in three colours (Mantel blue, cross-correlation green, Joint-RPCA brown) and the question each answers.
+
+:::
+
+## Live: Mantel test
+
+```{r}
+#| label: live_mantel
+library(multiomics)
+
+data("HintikkaXOData")
+mae <- HintikkaXOData
+nmr <- assay(mae[["metabolites"]])
+nmr[is.na(nmr)] <- 0
+assay(mae[["metabolites"]]) <- nmr
+
+res <- getMantel(
+    mae,
+    experiments = c("microbiota", "metabolites"),
+    assay.types = c("counts", "nmr")
+)
+res$signif
+```
+
+::: notes
+
+**What to say:** **one interface for all methods: a MultiAssayExperiment, two experiments, two assays.** The Mantel test correlates the sample-to-sample distances of the two omics and permutes samples for the p-value. Small p: the omics are related. It does not say which features.
+
+~3 min live.
+
+**Idea of the slide:** HintikkaXOData from mia (rat microbiota and NMR metabolites), missing metabolite values set to zero (three lines), and the Mantel p-value.
+
+**Heads-up for the teacher:** check the status of the multiomics package (GitHub, 0.99.0) before presenting.
+
+:::
+
+## Live: cross-correlation
+
+```{r}
+#| label: live_crosscor
+#| fig-alt: "Heatmap of correlations between bacterial phyla and NMR metabolites in the HintikkaXOData data."
+#| output-location: slide
+#| fig-width: 10
+#| fig-height: 5.5
+mae[["microbiota"]] <- agglomerateByRank(
+    mae[["microbiota"]], rank = "Phylum"
+)
+
+res <- getPairwiseAssociation(
+    mae,
+    experiments = c("microbiota", "metabolites"),
+    assay.types = c("counts", "nmr")
+)
+plot(res)
+```
+
+::: notes
+
+**What to say:** **every phylum against every metabolite** (Kendall correlation). Use it to find candidate pairs, then follow up; many pairs means many tests.
+
+~3 min live.
+
+**Idea of the slide:** agglomerate the microbiota to phylum, compute pairwise associations with the metabolites and plot the heatmap (blue negative, red positive).
+
+:::
+
+## Live: Joint-RPCA {.smaller}
+
+**One sample space shared by all omics** [@CordazzoVargas2026]
+
+```{r}
+#| label: live_jrpca
+#| fig-alt: "Joint-RPCA ordination of the rat samples from microbiota and metabolites together, coloured by diet."
+#| output-location: slide
+#| fig-width: 8
+#| fig-height: 5
+mae[["microbiota"]] <- transformAssay(
+    mae[["microbiota"]], method = "rclr"
+)
+nmr[nmr == 0] <- NA
+assay(mae[["metabolites"]], "log10") <- log10(nmr)
+
+mae <- addJointRPCA(
+    mae,
+    experiments = c("microbiota", "metabolites"),
+    assay.types = c("rclr", "log10")
+)
+
+plotJointRPCA(mae, dimred = "JointRPCA", colour.by = "Fat")
+```
+
+::: notes
+
+**What to say:** **Joint-RPCA gives one ordination computed from all omics together.** Each omic gets the transform that suits it: rclr for the microbiota (compositional, robust to zeros), log10 for the metabolites (NMR concentrations are absolute, not compositional, so a plain log is justified). Missing metabolite values are set back to NA so Joint-RPCA treats them as missing. Then one low-rank model gives sample coordinates shared by both omics, plus feature loadings per omic. It is in mia.
+
+~3 min live.
+
+**Idea of the slide:** rclr for the microbiota and log10 for the metabolites, addJointRPCA() on both, and plotJointRPCA() (miaViz) showing the samples in the joint space coloured by diet.
+
+**Teaching cues:** more in the [Joint-RPCA](joint-rpca.html) deck and the OMA book.
+
+:::
+
+# Other advances
+
+::: notes
+
+**Idea of the slide:** section divider for the news items, 40–50 min.
+
+:::
+
+## What else is new
+
+::: {.cards}
+
+::: {.card .navy}
+[OMA book]{.card-title}
+
+Updated: differential prevalence, Joint-RPCA, IntegratedLearner
+
+[Open the book](https://bioconductor.org/books/release/OMA/)
+:::
+
+::: {.card .teal}
+[miaTime]{.card-title}
+
+New time-series methods
+:::
+
+::: {.card .coral}
+[omicsbase]{.card-title}
+
+Demo by Muluh
+:::
+
+:::
+
+::: notes
+
+**What to say:** three short news items. **The OMA book follows the packages**: the methods shown today (differential prevalence, Joint-RPCA) and IntegratedLearner for multi-omics prediction now have chapters with runnable code, and the whole book was reviewed. **miaTime** has new methods for time series, for example survival models. Then hand over to Muluh for the omicsbase demo.
+
+**Heads-up for the teacher:** the new miaTime methods are in the development version. Agree the timing with Muluh so that Q&A starts at 50 min.
+
+~10 min including the demo.
+
+**Idea of the slide:** three cards: OMA book updates with the book link, miaTime's new time-series methods, and omicsbase (demo by Muluh).
+
+:::
+
+# Q&A
+
+::: notes
+
+**Idea of the slide:** questions, 50–55 min.
+
+:::
+
+# Community
+
+::: notes
+
+**Idea of the slide:** section divider, 55–60 min.
+
+:::
+
+## Finnish Society for Bioinformatics
+
+:::: {.columns}
+
+::: {.column width="55%"}
+
+- Bioinformatics community in Finland
+- BioBeers, webinars, seminars
+- Everyone is welcome
+
+:::
+
+::: {.column width="45%"}
+
+```{r}
+#| label: society_qr
+#| echo: false
+#| fig-cap: "bioinf.fi"
+#| fig-alt: "QR code linking to bioinf.fi, the website of the Finnish Society for Bioinformatics"
+#| fig-width: 2.5
+#| fig-height: 2.5
+qrcode::qr_code("https://bioinf.fi") |> plot()
+```
+
+:::
+
+::::
+
+![](figures/bioinfo_society.jpg){fig-alt="Finnish Society for Bioinformatics logo" height="2.6em" style="vertical-align: middle; margin: 0 1.2em 0 0;"}[[![](figures/linkedin.svg){.no-card fig-alt="LinkedIn" height="1em" style="vertical-align: -0.12em; margin: 0 0.25em 0 0;"} finnish-society-for-bioinformatics](https://www.linkedin.com/company/finnish-society-for-bioinformatics)]{.linkedin style="font-size: 0.75em; white-space: nowrap; vertical-align: middle;"}
+
+::: notes
+
+**What to say:** invite everyone to follow the society on LinkedIn, join the events and become a member: BioBeers in several cities, webinars, and the main event, Bioinformatics Day.
+
+~1 min.
+
+**Idea of the slide:** the society in three bullets a QR code to bioinf.fi, and below them one row with the society logo and its LinkedIn handle (finnish-society-for-bioinformatics).
+
+:::
+
+## {background-color="#002F6C"}
+
+![](figures/bioinformatics-day-2027.jpg){.r-stretch .no-card fig-alt="Save the date: Bioinformatics Day 2027, Friday 14.5.2027, Tampere. Prepare your abstracts; bioinf.fi; join the society newsletter; more details in January."}
+
+::: notes
+
+**What to say:** **save the date: Bioinformatics Day, Friday 14 May 2027, in Tampere.** Prepare your abstracts; more details in January on bioinf.fi. Elin Org is the keynote.
+
+~0.5 min.
+
+**Idea of the slide:** the Save the Date poster of Bioinformatics Day 2027.
+
+:::
+
+## Finnish Bioconductor Community
+
+:::: {.columns}
+
+::: {.column width="55%"}
+
+- Society is an **official Bioconductor partner**
+- Events, e.g. hackathons
+- Community meeting at **Bioinformatics Day**
+- **Put yourself on the map**
+
+:::
+
+::: {.column width="45%"}
+
+```{r}
+#| label: bioc_community_qr
+#| echo: false
+#| fig-cap: "Add yourself to the map"
+#| fig-alt: "QR code linking to the Finnish Bioconductor Community page at bioinf.fi"
+#| fig-width: 2.5
+#| fig-height: 2.5
+qrcode::qr_code("https://bioinf.fi/pages/communities/bioconductor.html") |> plot()
+```
+
+:::
+
+::::
+
+::: notes
+
+**What to say:** **the Finnish Society for Bioinformatics is officially partnering with Bioconductor** to grow the Finnish community. Bioconductor events such as hackathons are planned, and there will be a Bioconductor community meeting at Bioinformatics Day in Tampere. Everyone is welcome, from first-time users to package maintainers. Scan the code and add yourself to the map (only the city is shown; no membership needed).
+
+~2 min.
+
+**Idea of the slide:** the Finnish Bioconductor Community: the official partnership, planned events, the community meeting at Bioinformatics Day, and a QR code to the community page, where people can add themselves to the map of Bioconductor users in Finland.
+
+:::
+
+## Thank you!
+
+- <https://microbiome.github.io/>
+- <https://bioinf.fi>
+
+![](figures/mia_logo.png){fig-alt="mia logo" width=12%}
+![](figures/bioconductor_logo_rgb.jpg){fig-alt="Bioconductor logo" width=35%}
+![](figures/University_of_Turku.png){fig-alt="University of Turku logo" width=25%}
+![](figures/bioinfo_society.jpg){fig-alt="Finnish Society for Bioinformatics logo" width=20%}
+
+::: notes
+
+**What to say:** thank the audience, Muluh and the organizers.
+
+**Idea of the slide:** closing slide with links and the logos of mia, Bioconductor, the University of Turku and the Finnish Society for Bioinformatics.
+
+:::
+
+## References {.smaller .scrollable}
+
+::: {#refs}
+:::
+
+::: notes
+
+**Idea of the slide:** the references cited in the deck.
+
+:::
