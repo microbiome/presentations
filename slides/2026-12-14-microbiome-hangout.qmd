@@ -75,6 +75,48 @@ What is new in<br>Orchestrating Microbiome Analysis
 
 :::
 
+## Microbiome data science workflow
+
+![](figures/workflow-trimmed.png){.r-stretch fig-align="center" fig-alt="Microbiome data science workflow from data generation through pre-processing, the data object, data processing and statistical analysis to results."}
+
+::: notes
+
+**What to say:** **the whole path from a sample to a result.** Data generation and pre-processing produce the abundance tables; they are imported into one data object; then come processing, statistical analysis and a reproducible report. The next two slides zoom into the two halves.
+
+~1 min.
+
+**Idea of the slide:** the whole microbiome data science workflow figure, as an overview.
+
+:::
+
+## From samples to a data object
+
+![](figures/workflow-top.png){.r-stretch fig-align="center" fig-alt="Upper part of the microbiome data science workflow: data generation (study system, sample collection, sequencing, raw data), pre-processing (read alignment, filtering, clustering into units, taxonomic mapping, tree construction) and import to Bioconductor as one data object with tree, abundance table, taxonomy and sample metadata."}
+
+::: notes
+
+**What to say:** **upstream: from samples to one data object.** Sequencing and pre-processing (outside R) give abundance tables, taxonomy and a tree. They are imported into Bioconductor as one object: the abundance table (assay), taxonomy (rowData), sample metadata (colData) and the tree. This object is TreeSummarizedExperiment, coming up shortly.
+
+~1 min.
+
+**Idea of the slide:** the upper part of the workflow figure: data generation, pre-processing and the data object.
+
+:::
+
+## Downstream analysis
+
+![](figures/workflow-bottom.png){.r-stretch fig-align="center" fig-alt="Lower part of the microbiome data science workflow: data processing (quality control, transformations, agglomeration), statistical analysis (descriptive analysis, alpha diversity, beta diversity, differential abundance) and results shared as a reproducible Quarto report."}
+
+::: notes
+
+**What to say:** **downstream: everything after the data object happens in R with mia.** Quality control, transformations and agglomeration; then statistical analysis: alpha diversity, beta diversity and differential abundance; finally an open, reproducible report. Today's sections are steps on this path.
+
+~1 min.
+
+**Idea of the slide:** the lower part of the workflow figure: data processing, statistical analysis and results.
+
+:::
+
 ## Bioconductor
 
 **Packages share the same data containers, so they work together.**
